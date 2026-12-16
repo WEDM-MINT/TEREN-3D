@@ -1,0 +1,7 @@
+__pycache__/
+.venv/
+TEREN3D/
+PotreeConverter/
+*.zip
+*.apk
+*.keystore

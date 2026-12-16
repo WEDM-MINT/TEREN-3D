@@ -1,0 +1,861 @@
+<!doctype html>
+<html lang="pl"><head>
+<script>
+// 2026-12-08: WebView nie oddaje poprawnie zakresow (Range) z shouldInterceptRequest - zamieniamy Range na ?od=&do=.
+(function () {
+  const f0 = window.fetch;
+  window.fetch = function (url, opt) {
+    try {
+      const h = opt && opt.headers; let r = null;
+      if (h) r = h.Range || h.range || (h.get && h.get('Range'));
+      if (window.Android && r && String(url).indexOf('/dane/') >= 0) {
+        const m = /bytes=(\d+)-(\d*)/.exec(r);
+        if (m) {
+          const u = String(url) + (String(url).indexOf('?') >= 0 ? '&' : '?') + 'od=' + m[1] + '&do=' + (m[2] || '999999999999999');
+          const o2 = Object.assign({}, opt); delete o2.headers;
+          return f0.call(this, u, o2);
+        }
+      }
+    } catch (e) { /* zapas: zwykly fetch */ }
+    return f0.apply(this, arguments);
+  };
+})();
+</script><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Teren 3D - widok</title>
+<link rel="stylesheet" href="potree/build/potree/potree.css">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #000; touch-action: none; font-family: sans-serif; }
+  #potree_render_area { position: absolute; inset: 0; }
+  #nakladka { z-index: 5; position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  #pasek { z-index: 10; position: absolute; left: 0; right: 0; bottom: 0; display: flex; gap: 10px; padding: 10px 10px calc(10px + env(safe-area-inset-bottom)); }
+  #pasek button { flex: 1; padding: 18px 6px; font-size: 18px; border: 0; border-radius: 14px; color: #fff; background: rgba(30, 60, 45, 0.88); }
+  #pasek button:active { background: #3a8d5e; }
+  #pasek button.wl { background: #c4372c; }
+  #wstecz { z-index: 10; position: absolute; left: 10px; top: 10px; padding: 12px 18px; font-size: 18px; border: 0; border-radius: 12px; color: #fff; background: rgba(30, 60, 45, 0.88); }
+  #komunikat, #pozycja { z-index: 10; position: absolute; left: 50%; transform: translateX(-50%); padding: 8px 14px; border-radius: 10px; color: #fff;
+    background: rgba(0, 0, 0, 0.65); font-size: 16px; text-align: center; max-width: 80%; pointer-events: none; }
+  /* Sterowanie ruchem (2026-12-09): plywajacy joystick po lewej, przyciski wyzej/nizej po prawej. Dyskretne, polprzezroczyste. */
+  /* 2026-12-09: plywajace kolko mylilo ("plywa pod palcem i nie wiadomo o co chodzi") - teraz stale kolko w lewym dolnym rogu. */
+  #joy { z-index: 6; position: absolute; left: 14px; bottom: calc(96px + env(safe-area-inset-bottom)); width: 130px; height: 130px;
+    pointer-events: none; opacity: 0.6; transition: opacity 0.15s; }
+  #joy.aktywny { opacity: 0.95; }
+  #wys { z-index: 10; position: absolute; right: 12px; bottom: calc(100px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 12px; }
+  #wys button { width: 52px; height: 52px; padding: 0; border: 0; border-radius: 50%; background: rgba(30, 60, 45, 0.5); touch-action: none; }
+  #wys button.wl { background: rgba(58, 141, 94, 0.85); }
+  /* Panel kolorów (#3, 2026-12-16) */
+  #bKolory { z-index: 11; position: absolute; right: 10px; top: 10px; padding: 12px 18px; font-size: 18px; border: 0; border-radius: 12px; color: #fff; background: rgba(30, 60, 45, 0.88); }
+  #bKolory.wl { background: #3a8d5e; }
+  #kolory { z-index: 11; position: absolute; right: 10px; top: 64px; width: min(340px, calc(100vw - 20px)); box-sizing: border-box; padding: 14px;
+    border-radius: 14px; color: #fff; background: rgba(20, 32, 26, 0.94); font-size: 16px; touch-action: auto; }
+  #kolory[hidden], #kolory [hidden] { display: none !important; }
+  #tryby { display: flex; gap: 6px; }
+  #kolory button { flex: 1; padding: 12px 4px; font-size: 16px; border: 0; border-radius: 10px; color: #fff; background: #33423a; }
+  #kolory button.wl { background: #3a8d5e; }
+  #zakres { margin-top: 14px; }
+  #zakresOpis { display: flex; justify-content: space-between; }
+  #suwak { position: relative; height: 44px; }
+  #suwakTlo { position: absolute; left: 14px; right: 14px; top: 17px; height: 10px; border-radius: 5px; }
+  /* Dwa suwaki jeden na drugim: dotyk łapią tylko uchwyty, tor jest przezroczysty. */
+  #suwak input { position: absolute; left: 0; top: 0; width: 100%; height: 44px; margin: 0; background: none; pointer-events: none; -webkit-appearance: none; appearance: none; touch-action: none; }
+  #suwak input::-webkit-slider-runnable-track { height: 44px; background: none; }
+  #suwak input::-webkit-slider-thumb { -webkit-appearance: none; pointer-events: auto; width: 28px; height: 28px; margin-top: 8px; border: 2px solid #14201a; border-radius: 50%; background: #fff; }
+  #suwak input::-moz-range-track { background: none; }
+  #suwak input::-moz-range-thumb { pointer-events: auto; width: 24px; height: 24px; border: 2px solid #14201a; border-radius: 50%; background: #fff; }
+  #kolory #bDopasuj { width: 100%; margin-top: 6px; }
+  #komunikat { top: 12px; display: none; }
+  /* #4 (2026-12-16): współrzędne na środku za bardzo rzucały się w oczy - teraz małe, bez tła, w rogu pod kółkiem. */
+  #pozycja { left: 14px; bottom: calc(8px + env(safe-area-inset-bottom)); transform: none; padding: 0; background: none; font-size: 11px; text-align: left;
+    color: rgba(255, 255, 255, 0.75); text-shadow: 0 0 3px #000, 0 0 3px #000; display: none; opacity: 0; }
+  #pasek, #wstecz, #bKolory, #pozycja { transition: opacity 0.25s; }
+  body.ukryte #pasek, body.ukryte #wstecz, body.ukryte #bKolory:not(.wl) { opacity: 0; pointer-events: none; }
+  body.ukryte #pasek button { pointer-events: none; }
+  body.ukryte #pozycja { opacity: 1; }   /* gdy widać pasek, współrzędne byłyby pod nim */
+</style></head><body>
+<script src="potree/libs/jquery/jquery-3.1.1.min.js"></script>
+<script src="potree/libs/jquery-ui/jquery-ui.min.js"></script>
+<script src="potree/libs/other/BinaryHeap.js"></script>
+<script src="potree/libs/tween/tween.min.js"></script>
+<script src="potree/libs/d3/d3.js"></script>
+<script src="potree/libs/proj4/proj4.js"></script>
+<script src="potree/libs/i18next/i18next.js"></script>
+<script src="potree/build/potree/potree.js"></script>
+<script src="potree/libs/plasio/js/laslaz.js"></script>
+<div class="potree_container" style="position:absolute;width:100%;height:100%;left:0;top:0">
+  <div id="potree_render_area"></div>
+</div>
+<svg id="nakladka"></svg>
+<button id="wstecz">&lt; Lista</button>
+<button id="bKolory">Kolory</button>
+<div id="kolory" hidden>
+  <div id="tryby"><button data-tryb="plik">Z pliku</button><button data-tryb="szare">Szarości</button><button data-tryb="wysokosc">Wysokość</button></div>
+  <div id="zakres">
+    <div id="zakresOpis"><span id="zOd"></span><span id="zDo"></span></div>
+    <div id="suwak"><div id="suwakTlo"></div><input type="range" id="sOd" aria-label="Najniższa wysokość"><input type="range" id="sDo" aria-label="Najwyższa wysokość"></div>
+    <button id="bDopasuj">Dopasuj do widoku</button>
+  </div>
+</div>
+<div id="komunikat"></div><div id="pozycja"></div>
+<div id="joy"><svg viewBox="0 0 130 130" width="130" height="130"><circle cx="65" cy="65" r="55" fill="rgba(255,255,255,0.07)" stroke="rgba(255,255,255,0.4)" stroke-width="2"/>
+    <g fill="none" stroke="rgba(255,255,255,0.6)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="58,26 65,19 72,26"/><polyline points="58,104 65,111 72,104"/><polyline points="26,58 19,65 26,72"/><polyline points="104,58 111,65 104,72"/></g><g id="joyGalka"><circle cx="65" cy="65" r="24" fill="rgba(255,255,255,0.3)" stroke="rgba(255,255,255,0.65)" stroke-width="2"/><text x="65" y="71" text-anchor="middle" font-size="17" font-family="sans-serif" font-weight="bold" fill="#fff">idź</text></g></svg></div>
+<div id="wys">
+  <button id="bWyzej" aria-label="Wyżej"><svg viewBox="0 0 52 52" width="52" height="52"><polyline points="15,32 26,20 37,32" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+  <button id="bNizej" aria-label="Niżej"><svg viewBox="0 0 52 52" width="52" height="52"><polyline points="15,20 26,32 37,20" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+</div>
+<div id="pasek">
+  <button id="bGdzie">Gdzie jestem</button>
+  <button id="bSledz">Śledź</button>
+  <button id="bGora">Widok z góry</button>
+  <button id="bKompas">Kompas</button>
+</div>
+<script>
+  // Teren 3D - widok chmury Potree z pozycją GPS.
+  //   ?chmura=<nazwa>   folder na karcie (adres /dane/<nazwa>/metadata.json)
+  //   ?baza=<url>       tryb testowy na komputerze: dane z innego adresu (np. http://127.0.0.1:8731/wyniki/)
+  //   ?kolor=<atrybut>  domyślnie rgba (kolory zapisane w punktach)
+  //   ?gps=E,N,h        test: sztuczna pozycja w EPSG:2180 zamiast czujnika
+  const par = new URLSearchParams(location.search);
+  const nazwa = par.get('chmura') || '';
+  const baza = (par.get('baza') || (location.origin + '/dane/')).replace(/\/?$/, '/');
+  const adres = baza + nazwa;
+  // Komputer (zgłoszenie #1, 2026-12-16): bez przycisków GPS i kompasu, a bez ekranu dotykowego także bez kółka "idź"
+  // i wyżej/niżej - kamerę prowadzi mysz. ?baza= to testy ekranu telefonu, tam wszystko zostaje.
+  const naPC = !window.Android && !par.get('baza');
+  if (naPC) {
+    for (const id of ['bGdzie', 'bSledz', 'bKompas']) document.getElementById(id).style.display = 'none';
+    if (!navigator.maxTouchPoints) for (const id of ['joy', 'wys']) document.getElementById(id).style.display = 'none';
+    document.getElementById('bGora').style.flex = '0 0 180px';
+  }
+
+  // PL-1992 (EPSG:2180). Chmury z Geoportalu i z naszych konwersji maja te wspolrzedne: x=E, y=N, z=wysokosc.
+  proj4.defs('EPSG:2180', '+proj=tmerc +lat_0=0 +lon_0=19 +k=0.9993 +x_0=500000 +y_0=-5300000 +ellps=GRS80 +units=m +no_defs');
+
+  const q = id => document.getElementById(id);
+  let tKomunikat = null;
+  function komunikat(t, ms = 4000) {
+    const k = q('komunikat'); k.textContent = t; k.style.display = 'block';
+    clearTimeout(tKomunikat); if (ms) tKomunikat = setTimeout(() => k.style.display = 'none', ms);
+  }
+  q('wstecz').onclick = () => { if (history.length > 1) history.back(); else if (window.Android) Android.zamknij(); };
+
+  // ---------------------------------------------------------------- chowanie przycisków (#4, 2026-12-16)
+  // Prośba użytkownika: napisy zajmują dużo ekranu. Jak w galerii zdjęć: znikają przy ruchu mapą albo po chwili,
+  // pojedyncze stuknięcie w mapę pokazuje je i chowa. Otwarty panel kolorów zostaje, bo zakres ustawia się patrząc na mapę.
+  const CZAS_PRZYCISKOW = 4000;
+  let tPrzyciski = null;
+  function pokazPrzyciski(w) {
+    clearTimeout(tPrzyciski);
+    if (naPC) return;                   // na komputerze jest dużo miejsca
+    document.body.classList.toggle('ukryte', !w);
+    if (w) { tPrzyciski = setTimeout(() => pokazPrzyciski(false), CZAS_PRZYCISKOW); return; }
+    try {                               // podpowiedź tylko raz, inaczej nie wiadomo, jak przyciski wracają
+      if (!localStorage.getItem('teren3d_podpowiedz')) { localStorage.setItem('teren3d_podpowiedz', '1'); komunikat('Stuknij mapę, aby pokazać przyciski'); }
+    } catch (e) { /* bez zapamiętania */ }
+  }
+  for (const id of ['pasek', 'bKolory', 'kolory']) q(id).addEventListener('click', () => pokazPrzyciski(true));   // używane - licz czas od nowa
+
+  // ---------------------------------------------------------------- Potree
+  const viewer = new Potree.Viewer(q('potree_render_area'));
+  window.viewer = viewer;
+  // Telefon (2026-12-08): ok. 1,8 mln punktow, bez EDL i bez HQ splatow - dla plynnosci.
+  viewer.setEDLEnabled(false); viewer.setFOV(60); viewer.setPointBudget(naPC ? 10000000 : 1800000);   // PC: budżet jak w podglad.html
+  viewer.useHQ = false;
+  viewer.setControls(viewer.earthControls);   // myszka na komputerze; dotyk obsluguje nizej wlasny kod
+  const view = () => viewer.scene.view;
+  const kamera = () => viewer.scene.getActiveCamera();
+
+  let granice = null;      // zakres danych: {minE, maxE, minN, maxN, minZ, maxZ}
+  let chmura = null;
+
+  async function wczytaj() {
+    try {
+      const meta = await (await fetch(adres + '/metadata.json')).json();
+      const p = meta.attributes.find(a => a.name === 'position');
+      granice = { minE: p.min[0], maxE: p.max[0], minN: p.min[1], maxN: p.max[1], minZ: p.min[2], maxZ: p.max[2] };
+      const e = await Potree.loadPointCloud(adres + '/metadata.json', nazwa);
+      chmura = e.pointcloud;
+      viewer.scene.addPointCloud(chmura);
+      chmura.material.size = 1;
+      chmura.material.pointSizeType = Potree.PointSizeType.ADAPTIVE;
+      chmura.material.shape = Potree.PointShape.CIRCLE;   // 2026-12-08: kulki (koło), bez paraboloidy - telefon nie ma GL_EXT_frag_depth
+      startKolorow(meta);
+      if (naPC) widokCalosci(); else viewer.setTopView();   // nie oba: setTopView kończy ruch w następnej klatce i nadpisuje
+      opisPozycji();
+      window.gotowe = true;
+      pokazPrzyciski(true);
+    } catch (err) {
+      console.error('Błąd wczytania chmury', err);
+      komunikat('Nie można wczytać chmury: ' + nazwa, 0);
+      window.blad = String(err);
+    }
+  }
+
+  // Start na PC: całe dane z góry, na całe okno. setTopView Potree dopasowuje widok do sześcianu drzewa ósemkowego,
+  // który bywa kilka razy większy od danych (Śnieżka: teren był mały i przesunięty, 2026-12-16).
+  function widokCalosci() {
+    const b = granice, pol = Math.tan(KAT.gora_pion * DEG / 2), asp = innerWidth / innerHeight;
+    const dist = 1.1 * Math.max((b.maxN - b.minN) / 2 / pol, (b.maxE - b.minE) / 2 / (pol * asp)) + (b.maxZ - b.minZ) / 2;
+    ustawKamere([(b.minE + b.maxE) / 2, (b.minN + b.maxN) / 2, (b.minZ + b.maxZ) / 2], dist, 0, -Math.PI / 2 + 0.0001);
+  }
+
+  // ---------------------------------------------------------------- kolory (#3, 2026-12-16)
+  // Prośba użytkownika: jak w Potree, ale dużo prościej - szarości / wysokość i suwak zakresu. Tryby:
+  //   plik     kolory zapisane w punktach (zdjęcia lotnicze, starsze mapki z barwą na stałe)
+  //   szare    sama jasność punktu; w mapkach z przygotuj_dane.py to cieniowanie terenu
+  //   wysokosc paleta według wysokości, przyciemniana jasnością punktu (wzór w potree.js, color_type_rgb_height)
+  // Bez błękitów na dole palety: niskie doliny wyglądały jak woda.
+  const PALETA = [[0, 0x2e7d46], [0.25, 0x9ccb6b], [0.45, 0xf2e6a0], [0.65, 0xc99a5b], [0.82, 0x8f6a55], [1, 0xffffff]];
+  const KLUCZ_KOLORU = 'teren3d_kolor_' + nazwa;
+  let kolor = null;         // {tryb, od, do}
+  let maKolor = true;
+  function ustawKolor(zmiana) {
+    Object.assign(kolor, zmiana);
+    const m = chmura.material;
+    m.elevationRange = [kolor.od, kolor.do];
+    m.transition = kolor.tryb === 'wysokosc' ? 1 : 0;
+    // Punkty bez żadnego koloru mają jasność 0, więc mnożenie dałoby czerń - wtedy zwykła barwa wysokości Potree.
+    m.activeAttributeName = !maKolor ? 'elevation' : kolor.tryb === 'plik' ? 'rgba' : 'rgb_height';
+    for (const b of document.querySelectorAll('#tryby button')) b.classList.toggle('wl', b.dataset.tryb === kolor.tryb);
+    q('zakres').hidden = kolor.tryb !== 'wysokosc';
+    q('sOd').value = kolor.od; q('sDo').value = kolor.do;
+    q('zOd').textContent = Math.round(kolor.od) + ' m'; q('zDo').textContent = Math.round(kolor.do) + ' m';
+    const proc = z => ((z - q('sOd').min) / (q('sOd').max - q('sOd').min) * 100);
+    const p0 = proc(kolor.od), p1 = proc(kolor.do);
+    q('suwakTlo').style.background = 'linear-gradient(90deg,' + PALETA.map(([t, c]) =>
+      '#' + c.toString(16).padStart(6, '0') + ' ' + (p0 + (p1 - p0) * t).toFixed(1) + '%').join(',') + ')';
+    try { localStorage.setItem(KLUCZ_KOLORU, JSON.stringify(kolor)); } catch (e) { /* bez zapamiętania */ }
+  }
+  function startKolorow(meta) {
+    maKolor = meta.attributes.some(a => a.name === 'rgb');
+    // Wpis z przygotuj_dane.py: w punktach jest tylko cieniowanie, więc "Z pliku" wyglądałoby tak samo jak szarości.
+    const cien = !!(meta.teren3d && meta.teren3d.kolor === 'cieniowanie');
+    const Barwa = Potree.Gradients.SPECTRAL[0][1].constructor;   // THREE nie jest globalny w tej stronie
+    chmura.material.gradient = PALETA.map(([t, c]) => [t, new Barwa(c)]);
+    const a = Math.floor(granice.minZ), b = Math.max(Math.ceil(granice.maxZ), a + 2);
+    for (const id of ['sOd', 'sDo']) { q(id).min = a; q(id).max = b; q(id).step = 1; }
+    document.querySelector('[data-tryb=plik]').hidden = !maKolor || cien;
+    document.querySelector('[data-tryb=szare]').hidden = !maKolor;
+    kolor = { tryb: cien || !maKolor ? 'wysokosc' : 'plik', od: a, do: b };
+    let z = null;
+    try { z = JSON.parse(localStorage.getItem(KLUCZ_KOLORU)); } catch (e) { /* uszkodzony zapis */ }
+    const przycisk = z && document.querySelector('[data-tryb="' + z.tryb + '"]');
+    if (przycisk && !przycisk.hidden && z.od >= a && z.do <= b && z.od < z.do) kolor = { tryb: z.tryb, od: z.od, do: z.do };
+    ustawKolor({});
+  }
+  // Zakres wysokości tego, co widać: próbka punktów z widocznych węzłów, bez 2% skrajnych (pojedyncze szczyty i doły).
+  function zakresWidoku() {
+    const wezly = chmura.visibleNodes || [], W = innerWidth, H = innerHeight, M = chmura.matrixWorld.elements, z = [];
+    const naWezel = Math.max(Math.ceil(40000 / Math.max(wezly.length, 1)), 20);
+    for (const n of wezly) {
+      const g = n.geometryNode, pos = g && g.geometry && g.geometry.attributes.position;
+      if (!pos) continue;
+      const bb = g.boundingBox.min, krok = 3 * Math.max(Math.floor(pos.count / naWezel), 1);
+      for (let i = 0; i < pos.array.length; i += krok) {
+        const x = pos.array[i] + bb.x + M[12], y = pos.array[i + 1] + bb.y + M[13], h = pos.array[i + 2] + bb.z + M[14], s = rzut(x, y, h);
+        if (s.przed && s.x >= 0 && s.x <= W && s.y >= 0 && s.y <= H) z.push(h);
+      }
+    }
+    if (z.length < 50) return null;
+    z.sort((a, b) => a - b);
+    return [z[Math.floor(z.length * 0.02)], z[Math.floor(z.length * 0.98)]];
+  }
+  q('bKolory').onclick = () => { if (kolor) { q('kolory').hidden = !q('kolory').hidden; q('bKolory').classList.toggle('wl', !q('kolory').hidden); } };
+  for (const b of document.querySelectorAll('#tryby button')) b.onclick = () => ustawKolor({ tryb: b.dataset.tryb });
+  q('sOd').oninput = () => ustawKolor({ od: Math.min(+q('sOd').value, kolor.do - 1) });
+  q('sDo').oninput = () => ustawKolor({ do: Math.max(+q('sDo').value, kolor.od + 1) });
+  q('bDopasuj').onclick = () => {
+    const r = zakresWidoku();
+    if (!r) { komunikat('Najedź na teren'); return; }
+    const od = Math.max(Math.floor(r[0]), +q('sOd').min), gora = Math.min(Math.ceil(r[1]), +q('sDo').max);
+    ustawKolor(gora > od ? { od, do: gora } : {});
+  };
+
+  // ---------------------------------------------------------------- pomocnicze: kamera
+  // Kierunek patrzenia z yaw/pitch (jak View.direction w Potree): yaw 0 = polnoc (+Y), pitch -90 st = prosto w dol.
+  const kierunek = (yaw, pitch) => [-Math.sin(yaw) * Math.cos(pitch), Math.cos(yaw) * Math.cos(pitch), Math.sin(pitch)];
+  const DEG = Math.PI / 180;
+
+  // Punkt terenu na srodku ekranu (z chmury); gdy brak - plaszczyzna na sredniej wysokosci danych.
+  function punktSrodka() {
+    const v = view(), poz = v.position, d = kierunek(v.yaw, v.pitch);
+    try {
+      const r = viewer.renderer.domElement;
+      const I = Potree.Utils.getMousePointCloudIntersection({ x: r.clientWidth / 2, y: r.clientHeight / 2 }, kamera(), viewer, viewer.scene.pointclouds);
+      if (I) return [I.location.x, I.location.y, I.location.z];
+    } catch (e) { /* zapas ponizej */ }
+    const zr = granice ? (granice.minZ + granice.maxZ) / 2 : 0;
+    const t = d[2] < -0.01 ? (zr - poz.z) / d[2] : Math.max(view().radius, 100);
+    return [poz.x + d[0] * t, poz.y + d[1] * t, poz.z + d[2] * t];
+  }
+
+  // Ustawia kamere tak, by patrzyla na punkt P z odleglosci dist.
+  function ustawKamere(P, dist, yaw, pitch) {
+    const v = view(), d = kierunek(yaw, pitch);
+    v.yaw = yaw; v.pitch = pitch; v.radius = dist;
+    v.position.set(P[0] - d[0] * dist, P[1] - d[1] * dist, P[2] - d[2] * dist);
+    nadTerenem(P);
+  }
+
+  // ---------------------------------------------------------------- kamera nad terenem (2026-12-09)
+  // Prośba użytkownika: kamera nie może zejść pod teren, najlepiej nie niżej niż 1 m nad nim.
+  // Wysokość terenu pod kamerą liczona wprost z punktów wczytanych węzłów chmury (2026-12-09). Pierwsza wersja
+  // (pick Potree z kamery patrzącej w dół) widziała tylko węzły widoczne z głównej kamery - pod kamerą zwykle
+  // tylko najrzadsze poziomy (odstęp ok. 50 m) i kamera wchodziła pod zbocze. Bierzemy najgłębszy (najgęstszy)
+  // poziom, który ma punkty w promieniu 1,5 x odstęp poziomu: gdy ten promień <= 6 m - najwyższy z nich (bezpiecznie),
+  // na rzadszych poziomach - najbliższy w poziomie (przegląd 2026-12-09: najwyższy w promieniu 80 m zawyżał o 39 m,
+  // a podnoszenie kamery działa tylko w górę, więc zostawała za wysoko).
+  const NAD_TERENEM = 2.0;   // [m] 2026-12-09: użytkownik zmienił 1 m -> 2 m
+  let pamiecZ = null;
+  function zTerenu(x, y) {
+    if (!chmura || !chmura.pcoGeometry || !chmura.pcoGeometry.root) return null;
+    if (pamiecZ && Math.hypot(x - pamiecZ.x, y - pamiecZ.y) < 0.5 && performance.now() - pamiecZ.t < 1500) return pamiecZ.z;
+    const M = chmura.matrixWorld.elements, ox = M[12], oy = M[13], oz = M[14];
+    const lx = x - ox, ly = y - oy;
+    const odstep0 = chmura.pcoGeometry.spacing || 50;
+    let wynik = null, wynikD = Infinity, poziomWyniku = -1, kolejka = [chmura.pcoGeometry.root];
+    while (kolejka.length) {
+      const n = kolejka.pop(), bb = n.boundingBox, lv = n.level || 0;
+      const R = 1.5 * odstep0 / Math.pow(2, lv);
+      if (lx < bb.min.x - R || lx > bb.max.x + R || ly < bb.min.y - R || ly > bb.max.y + R) continue;
+      const pos = n.loaded && n.geometry && n.geometry.attributes.position;
+      if (pos && lv >= poziomWyniku) {
+        const a = pos.array, bx = bb.min.x, by = bb.min.y, bz = bb.min.z, R2 = R * R;
+        let zmax = -Infinity, dmin = Infinity, zbl = 0;
+        for (let k = 0; k < a.length; k += 3) {
+          const dx = a[k] + bx - lx, dy = a[k + 1] + by - ly, d2 = dx * dx + dy * dy;
+          if (d2 > R2) continue;
+          if (a[k + 2] + bz > zmax) zmax = a[k + 2] + bz;
+          if (d2 < dmin) { dmin = d2; zbl = a[k + 2] + bz; }
+        }
+        if (zmax > -Infinity) {
+          const z = (R <= 6 ? zmax : zbl) + oz;
+          if (lv > poziomWyniku) { poziomWyniku = lv; wynik = z; wynikD = dmin; }
+          else if (R <= 6) wynik = Math.max(wynik, z);
+          else if (dmin < wynikD) { wynik = z; wynikD = dmin; }
+        }
+      }
+      if (n.loaded) for (const c of Object.values(n.children || {})) if (c) kolejka.push(c);
+    }
+    if (wynik != null) pamiecZ = { x, y, z: wynik, t: performance.now() };
+    return wynik;
+  }
+  // Podnosi kamerę, gdy jest niżej niż NAD_TERENEM nad terenem; patrzy dalej na ten sam punkt P (gdy podany).
+  function nadTerenem(P) {
+    const v = view(), poz = v.position;
+    const zt = zTerenu(poz.x, poz.y);
+    if (zt == null || poz.z >= zt + NAD_TERENEM) return false;
+    poz.z = zt + NAD_TERENEM;
+    if (P) {
+      const dx = P[0] - poz.x, dy = P[1] - poz.y, dz = P[2] - poz.z, r = Math.hypot(dx, dy, dz);
+      if (r > 0.01) { v.radius = r; v.pitch = Math.min(Math.max(Math.asin(dz / r), -Math.PI / 2 + 0.0001), 20 * DEG); }   // P może być wyżej (stok w dolinie)
+    }
+    return true;
+  }
+  window.zTerenu = zTerenu;
+
+  // To, co jest tuż przed obiektywem (teren pod kamerą, zbocze obok), nie może zasłaniać widoku: punkty bliżej
+  // niż 0,8 x wysokość kamery nad terenem (min. 2 m) nie są rysowane (bliska płaszczyzna przycięcia), ale nigdy
+  // dalej niż 70% głębokości, na której dolna krawędź ekranu trafia w płaski teren, i niż połowa odległości do
+  // punktu na środku - inaczej dół ekranu robił się czarny (przegląd 2026-12-09: było 2 x wysokość, 17-34% ekranu).
+  //
+  // Kąt widzenia zależny od wysokości nad terenem (2026-12-09, prośba: przy gruncie nie "dziurka od klucza",
+  // z góry nie "rybie oko"). Telefon trzymany pionowo przy stałym kącie pionowym 60 st. widział w poziomie tylko
+  // ok. 32 st. Teraz: przy gruncie (do ok. 10 m) ok. 70 st. w poziomie (w pionie max 90), wysoko (od ok. 500 m)
+  // 40 st. w pionie; pomiędzy płynnie (logarytm wysokości).
+  const KAT = { grunt_poziomo: 70, grunt_pion_max: 90, gora_pion: 40, h_grunt: 10, h_gora: 500 };
+  let licznikKamery = 0, nadTerenemTeraz = null;
+  function katWidzenia(nad, aspekt) {
+    if (!(aspekt > 0 && isFinite(aspekt))) aspekt = 1;
+    const t = nad == null ? 1 : Math.min(Math.max(Math.log(Math.max(nad, 1) / KAT.h_grunt) / Math.log(KAT.h_gora / KAT.h_grunt), 0), 1);
+    const u = t * t * (3 - 2 * t);
+    // max(..., gora_pion): telefon poziomo dawał przy gruncie mniej niż z góry (przegląd 2026-12-09)
+    const pionGrunt = Math.max(Math.min(2 * Math.atan(Math.tan(KAT.grunt_poziomo * DEG / 2) / aspekt) / DEG, KAT.grunt_pion_max), KAT.gora_pion);
+    return pionGrunt + (KAT.gora_pion - pionGrunt) * u;
+  }
+  window.katWidzenia = katWidzenia;
+  viewer.addEventListener('update_start', () => {
+    if (!chmura) return;
+    if (++licznikKamery % 10 === 1) nadTerenem(null);   // doczytane dokładniejsze dane: dopilnuj wysokości
+    if (licznikKamery % 3 === 0) {   // co 3 klatki - przeszukanie węzłów kosztuje kilka ms na telefonie
+      const poz = view().position, zt = zTerenu(poz.x, poz.y);
+      nadTerenemTeraz = zt == null ? null : poz.z - zt;
+    }
+    const c = kamera(), f = katWidzenia(nadTerenemTeraz, c.aspect || innerWidth / innerHeight);
+    if (Math.abs(f - viewer.getFOV()) > 0.2) viewer.setFOV(f);
+  });
+  viewer.addEventListener('update', () => {
+    const c = kamera(), v = view();
+    if (nadTerenemTeraz == null) return;
+    const nad = Math.max(nadTerenemTeraz, 0), pol = viewer.getFOV() * DEG / 2, kd = -v.pitch + pol;
+    const dol = kd > 0.01 ? 0.7 * nad / Math.sin(Math.min(kd, Math.PI / 2)) * Math.cos(pol) : Infinity;
+    const blisko = Math.min(Math.max(0.8 * nad, 2), dol, Math.max(v.radius * 0.5, 0.5));
+    // Potree sam ustawia near = 10 x najmniejszy odstęp punktów; tuż nad gruntem to bywa więcej niż głębokość
+    // dołu ekranu, więc wtedy go zmniejszamy (min. 5 cm).
+    const nowy = Math.max(blisko, Math.min(c.near, Math.max(dol, 0.05)));
+    if (Math.abs(nowy - c.near) > 1e-3) { c.near = nowy; c.updateProjectionMatrix(); }
+  });
+
+  let animacja = 0;
+  function lec(P, dist, yaw, pitch, ms = 1200) {
+    cancelAnimationFrame(animacja);
+    const v = view(), d0 = kierunek(v.yaw, v.pitch);
+    const dist0 = Math.max(v.radius, 1);
+    const P0 = [v.position.x + d0[0] * dist0, v.position.y + d0[1] * dist0, v.position.z + d0[2] * dist0];
+    let dy = yaw - v.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));        // najkrotszy obrot
+    const y0 = v.yaw, p0 = v.pitch, t0 = performance.now();
+    const krok = t => {
+      let k = Math.min(1, (t - t0) / ms); k = k * k * (3 - 2 * k);
+      ustawKamere([P0[0] + (P[0] - P0[0]) * k, P0[1] + (P[1] - P0[1]) * k, P0[2] + (P[2] - P0[2]) * k],
+        dist0 + (dist - dist0) * k, y0 + dy * k, p0 + (pitch - p0) * k);
+      if (k < 1) animacja = requestAnimationFrame(krok);
+    };
+    animacja = requestAnimationFrame(krok);
+  }
+
+  // ---------------------------------------------------------------- dotyk: spacer po mapie (2026-12-09)
+  // Prośba użytkownika: "nie jest jasne wobec którego punktu następuje obracanie kamery, chcę mieć wrażenie
+  // jakbym spacerował po mapie". Dlatego kamera nigdy nie obraca się wokół punktu na terenie, tylko wokół SIEBIE:
+  //   1 palec: rozglądanie się z miejsca (poziomo yaw, pionowo pitch; obraz idzie za palcem jak panorama);
+  //   2 palce, przesunięcie: przesuw równoległy do ekranu (jak kółko myszy w CAD; zmiana 2026-12-09);
+  //   2 palce, szczypanie: ruch wzdłuż kierunku patrzenia (rozsunięcie = do przodu, nigdy przez punkt środka);
+  //   2 palce, skręt: obrót yaw wokół własnej pozycji.
+  // (Wcześniejsza decyzja z 2026-12-08 zostaje: 1 palec obraca, 2 palce przesuwają.)
+  // Zdarzenia przechwytujemy na kontenerze (faza capture), żeby InputHandler Potree ich nie dostał.
+  const kont = document.querySelector('.potree_container');
+  const KAT_EKRANU = 90 * DEG;          // szerokość ekranu = ok. 90 st. (poziomy kąt widzenia przy gruncie ma ok. 70 st.)
+  const PITCH_MIN = -89.99 * DEG, PITCH_MAX = 20 * DEG;   // 20 st. w górę: można spojrzeć na horyzont
+  let g = null;   // stan gestu
+  // Sledzenie dotykow po identifier (2026-12-09): jeden dotyk moze byc drazkiem (joystick), reszta to gesty ogladania.
+  // Zdarzenia bez identifier (stare testy) to zawsze dotyki ogladania - nigdy nie startuja drazka.
+  let joy = null;   // {id, ox, oy, x, y}: srodek drazka i wychylenie w pikselach
+  const dotyki = e => Array.from(e.touches).filter(t => !joy || t.identifier !== joy.id).map(t => [t.clientX, t.clientY]);
+  function poczatek(t) {
+    cancelAnimationFrame(animacja);
+    if (!t.length) { g = null; return; }
+    const v = view(), P = punktSrodka(), pos = v.position;
+    const dist = Math.hypot(P[0] - pos.x, P[1] - pos.y, P[2] - pos.z);
+    const zt = zTerenu(pos.x, pos.y);
+    // nad = wysokość kamery nad terenem na początku gestu (null: nie znamy terenu - wtedy stałe z)
+    g = { n: t.length, t, dist: Math.max(dist, 2), yaw: v.yaw, pitch: v.pitch, x: pos.x, y: pos.y, z: pos.z, nad: zt == null ? null : pos.z - zt };
+  }
+  // Podwójne stuknięcie = płynny krok do przodu o KROK m (2026-12-09, prośba użytkownika: jak w Google Maps,
+  // "łatwo skakać do przodu"). Krok poziomo w kierunku patrzenia; wysokość nad terenem zostaje jak przed krokiem.
+  // Stuknięcie = 1 palec, krótko (< 300 ms) i prawie bez ruchu (< 15 px); dwa takie w 350 ms i 60 px od siebie.
+  const KROK = 1.0, KROK_MS = 400;
+  let stuk = null, ostatnieStukniecie = null, tStuk = null;
+  function krokDoPrzodu() {
+    cancelAnimationFrame(animacja);
+    const v = view(), x0 = v.position.x, y0 = v.position.y, z0 = v.position.z;
+    const f = [-Math.sin(v.yaw), Math.cos(v.yaw)];
+    const zt0 = zTerenu(x0, y0), nad = zt0 == null ? null : z0 - zt0, t0 = performance.now();
+    const krok = t => {
+      let k = Math.min(1, (t - t0) / KROK_MS); k = k * k * (3 - 2 * k);
+      const x = x0 + f[0] * KROK * k, y = y0 + f[1] * KROK * k;
+      let z = z0;
+      if (nad != null && nad < 150) { const zt = zTerenu(x, y); if (zt != null) z = zt + nad; }
+      v.position.set(x, y, z);
+      nadTerenem(null);
+      if (k < 1) animacja = requestAnimationFrame(krok);
+    };
+    animacja = requestAnimationFrame(krok);
+  }
+  window.krokDoPrzodu = krokDoPrzodu;
+  function dotykStart(e) {
+    e.preventDefault(); e.stopPropagation();
+    const nowy = zacznijJoy(e);
+    const t = dotyki(e);
+    if (nowy) { stuk = null; ostatnieStukniecie = null; }
+    if (!t.length) { g = null; return; }
+    if (nowy && g && g.n === t.length) return;   // drazek wystartowal, a palec ogladania trwa dalej bez zmian
+    stuk = t.length === 1 && e.touches.length === 1 ? { x: t[0][0], y: t[0][1], t: performance.now(), ruch: 0 } : null;
+    poczatek(t);
+  }
+  function dotykKoniec(e) {
+    e.preventDefault(); e.stopPropagation();
+    let joyKoniec = false;
+    if (joy && !Array.from(e.touches).some(t => t.identifier === joy.id)) { koniecJoy(); joyKoniec = true; }
+    const t = dotyki(e);
+    if (t.length) { stuk = null; if (!g || g.n !== t.length) poczatek(t); return; }
+    g = null;
+    if (joyKoniec) { stuk = null; ostatnieStukniecie = null; return; }   // puszczenie drazka to nie stuknięcie
+    const teraz = performance.now();
+    if (stuk && stuk.ruch < 15 && teraz - stuk.t < 300) {
+      if (ostatnieStukniecie && teraz - ostatnieStukniecie.t < 350 && Math.hypot(stuk.x - ostatnieStukniecie.x, stuk.y - ostatnieStukniecie.y) < 60) {
+        clearTimeout(tStuk); ostatnieStukniecie = null; krokDoPrzodu();
+      } else {
+        ostatnieStukniecie = { x: stuk.x, y: stuk.y, t: teraz };
+        clearTimeout(tStuk);            // czekamy, czy nie będzie drugiego stuknięcia (krok do przodu)
+        tStuk = setTimeout(() => pokazPrzyciski(document.body.classList.contains('ukryte')), 360);
+      }
+    } else ostatnieStukniecie = null;
+    stuk = null;
+  }
+  function dotykRuch(e) {
+    e.preventDefault(); e.stopPropagation();
+    if (joy) { const s = Array.from(e.touches).find(x => x.identifier === joy.id); if (s) { joy.x = s.clientX - joy.ox; joy.y = s.clientY - joy.oy; rysujJoy(); } }
+    if (!g) return;
+    const t = dotyki(e); if (t.length !== g.n) return;
+    if (stuk && t.length === 1) stuk.ruch = Math.max(stuk.ruch, Math.hypot(t[0][0] - stuk.x, t[0][1] - stuk.y));
+    if ((!stuk || stuk.ruch >= 15) && !document.body.classList.contains('ukryte')) pokazPrzyciski(false);
+    const v = view(), W = innerWidth, H = innerHeight, rad = KAT_EKRANU / W;   // radiany na piksel, ta sama czułość w obu osiach
+    if (g.n === 1) {
+      // Przeciągnięcie w prawo -> widok skręca w lewo (yaw rośnie przeciwnie do zegara), jak przy zdjęciu panoramy.
+      // Pozycja kamery się nie zmienia. Przy włączonym kompasie yaw prowadzi telefon, palec zmienia tylko pitch.
+      const dx = t[0][0] - g.t[0][0], dy = t[0][1] - g.t[0][1];
+      if (!kompas) v.yaw = g.yaw + dx * rad;
+      // Palec w dół = widok podnosi się ku horyzontowi (obraz idzie za palcem). 2026-12-09 próbowano odwrotnie -
+      // użytkownik: "to nie był trafiony pomysł", wrócono do tego kierunku.
+      v.pitch = Math.min(Math.max(g.pitch + dy * rad, PITCH_MIN), PITCH_MAX);
+      v.radius = g.dist;
+    } else if (g.n === 2) {
+      const d0 = Math.hypot(g.t[0][0] - g.t[1][0], g.t[0][1] - g.t[1][1]) || 1;
+      const d1 = Math.hypot(t[0][0] - t[1][0], t[0][1] - t[1][1]) || 1;
+      const a0 = Math.atan2(g.t[1][1] - g.t[0][1], g.t[1][0] - g.t[0][0]);
+      const a1 = Math.atan2(t[1][1] - t[0][1], t[1][0] - t[0][0]);
+      let da = a1 - a0; da = Math.atan2(Math.sin(da), Math.cos(da));
+      if (!kompas) v.yaw = g.yaw + da;   // skręt: obrót wokół własnej pozycji (z góry = obrót mapy wokół środka ekranu)
+      // Przesunięcie 2 palcami = przesuw równoległy do ekranu, jak wciśnięte kółko myszy w CAD (prośba użytkownika
+      // 2026-12-09; wcześniej było "chodzenie" po terenie): obraz jedzie za palcami, kamera przesuwa się w płaszczyźnie
+      // ekranu (w bok i w górę/dół ekranu), kierunek patrzenia bez zmian. Metry na piksel z odległości do punktu na
+      // środku ekranu, ale nie więcej niż max(10 x wysokość nad terenem, 20 m) - przy horyzoncie byłyby to kilometry.
+      const fov = (viewer.getFOV ? viewer.getFOV() : 60) * DEG;
+      const wys = g.nad == null ? g.dist : Math.max(g.nad, 0);
+      const D = Math.min(g.dist, Math.max(10 * wys, 20));
+      const m = 2 * D * Math.tan(fov / 2) / H;
+      const dx = (t[0][0] + t[1][0]) / 2 - (g.t[0][0] + g.t[1][0]) / 2;
+      const dy = (t[0][1] + t[1][1]) / 2 - (g.t[0][1] + g.t[1][1]) / 2;
+      // osie ekranu: w prawo r = [cos yaw, sin yaw, 0], w górę u = r x kierunek(yaw, pitch)
+      const r = [Math.cos(g.yaw), Math.sin(g.yaw), 0], dk = kierunek(g.yaw, g.pitch);
+      const u = [r[1] * dk[2] - r[2] * dk[1], r[2] * dk[0] - r[0] * dk[2], r[0] * dk[1] - r[1] * dk[0]];
+      let x = g.x - r[0] * dx * m + u[0] * dy * m;
+      let y = g.y - r[1] * dx * m + u[1] * dy * m;
+      let zp = g.z + u[2] * dy * m;
+      // Szczypanie: rozsunięcie = do przodu o ułamek odległości do punktu środka (zawsze < całej odległości, więc
+      // nigdy przez ten punkt); zsunięcie = do tyłu (ograniczone do 5 odległości).
+      const s = Math.max(g.dist * (1 - d0 / d1), -5 * g.dist);
+      const d = kierunek(v.yaw, v.pitch);
+      x += d[0] * s; y += d[1] * s;
+      const z = zp + d[2] * s;
+      v.position.set(x, y, z);
+      v.radius = Math.max(g.dist - s, 0.5);
+    }
+    nadTerenem(null);
+  }
+  for (const [n, f] of [['touchstart', dotykStart], ['touchmove', dotykRuch], ['touchend', dotykKoniec], ['touchcancel', dotykKoniec]])
+    kont.addEventListener(n, f, { capture: true, passive: false });
+  window.dotyk = { start: dotykStart, ruch: dotykRuch, koniec: dotykKoniec };
+
+  // ---------------------------------------------------------------- sterowanie: joystick i wyzej/nizej (2026-12-09)
+  // Prosba uzytkownika: "strzalki do sterowania jak w grze". Wybor po researchu (Apple HIG: drazek tam, gdzie laduje kciuk;
+  // poradniki: staly drazek wymaga trafienia w srodek, plywajacy jest ergonomiczniejszy; radialna martwa strefa z
+  // przeskalowaniem, potem krzywa nieliniowa - dokladnosc przy malych wychyleniach). Od 2026-12-09 stale kolko w rogu,
+  // od 2026-12-16 reaguje tylko dotyk na kolku (+ ZAPAS px na niecelny kciuk), reszta ekranu zostaje do rozgladania.
+  // Predkosc rosnie z wysokoscia nad terenem (z 500 m ma dac sie przelecic doline), a z wychyleniem nieliniowo.
+  const JOY = { R: 55, ZAPAS: 10, MARTWA: 0.12, WYKLADNIK: 1.6, V_GRUNT: 4, V_NA_METR: 0.6, V_MAX: 800, CZAS: 0.12 };
+  const ster = { vf: 0, vr: 0, vz: 0, vmax: 0, nad: null };
+  window.sterowanie = ster;
+  let wysGora = false, wysDol = false, tSter = performance.now();
+  function zacznijJoy(e) {
+    if (joy) return false;
+    // Drazek lapie tylko dotyk na kolku (2026-12-16). Wczesniej lapala cala lewa dolna czesc ekranu (pozostalosc po
+    // plywajacym drazku) i zabierala palce obracaniu i szczypaniu daleko od kolka.
+    const k = q('joy').getBoundingClientRect(), sx = k.left + k.width / 2, sy = k.top + k.height / 2;
+    const lista = e.changedTouches && e.changedTouches.length ? Array.from(e.changedTouches) : Array.from(e.touches);
+    for (const t of lista) {
+      if (typeof t.identifier !== 'number') continue;
+      if (Math.hypot(t.clientX - sx, t.clientY - sy) <= JOY.R + JOY.ZAPAS) {
+        cancelAnimationFrame(animacja);
+        // Kolko stoi w rogu (2026-12-09), a srodek drazka jest tam, gdzie kciuk dotknal (bez szarpniecia przy dotyku
+        // obok srodka kolka); galka w kolku pokazuje wychylenie kciuka od tego miejsca.
+        joy = { id: t.identifier, ox: t.clientX, oy: t.clientY, x: 0, y: 0 };
+        q('joy').classList.add('aktywny');
+        if (!document.body.classList.contains('ukryte')) pokazPrzyciski(false);
+        rysujJoy();
+        return true;
+      }
+    }
+    return false;
+  }
+  function rysujJoy() {
+    const d = Math.hypot(joy.x, joy.y), k = d > JOY.R ? JOY.R / d : 1;
+    q('joyGalka').setAttribute('transform', 'translate(' + (joy.x * k) + ',' + (joy.y * k) + ')');
+  }
+  function koniecJoy() { joy = null; q('joy').classList.remove('aktywny'); q('joyGalka').removeAttribute('transform'); }
+  // Wychylenie [bok, przod] w -1..1: radialna martwa strefa z przeskalowaniem (bez skoku na jej brzegu), potem potega.
+  function wychylenie() {
+    if (!joy) return [0, 0];
+    const d = Math.hypot(joy.x, joy.y) / JOY.R;
+    if (d <= JOY.MARTWA) return [0, 0];
+    const m = Math.pow(Math.min((d - JOY.MARTWA) / (1 - JOY.MARTWA), 1), JOY.WYKLADNIK), l = Math.hypot(joy.x, joy.y);
+    return [joy.x / l * m, -joy.y / l * m];
+  }
+  function predkoscMax(nad) {
+    if (nad == null || !isFinite(nad)) return JOY.V_GRUNT;
+    return Math.min(JOY.V_GRUNT + JOY.V_NA_METR * Math.max(nad - NAD_TERENEM, 0), JOY.V_MAX);
+  }
+  window.predkoscMax = predkoscMax;
+  for (const [id, ustaw] of [['bWyzej', w => wysGora = w], ['bNizej', w => wysDol = w]]) {
+    const b = q(id);
+    b.addEventListener('pointerdown', e => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (x) { /* test */ } cancelAnimationFrame(animacja); ustaw(true); b.classList.add('wl'); });
+    for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(n, () => { ustaw(false); b.classList.remove('wl'); });
+  }
+  // Ruch w kazdej klatce. Wysokosc nad terenem trzymamy jako ZADANA (ster.nad): mierzona raz na poczatku ruchu i zmieniana
+  // tylko przyciskami wyzej/nizej. Pierwsza wersja liczyla ja co klatke z z - zTerenu i ruszala za szumem terenu (sasiednie
+  // poziomy chmury daja zTerenu rozne o kilkanascie m) - wysokosc "uciekala" w gore, a z nia predkosc (test 2026-12-09).
+  let ostatnieZ = null;
+  viewer.addEventListener('update_start', () => {
+    const teraz = performance.now(), dt = Math.min(Math.max((teraz - tSter) / 1000, 0), 0.1); tSter = teraz;
+    if (!chmura || dt <= 0) return;
+    const wys = (wysGora ? 1 : 0) - (wysDol ? 1 : 0);
+    if (!joy && !wys && !ster.vf && !ster.vr && !ster.vz) { ster.nad = null; return; }
+    const v = view(), poz = v.position;
+    // zadana wysokosc: pomiar na poczatku ruchu albo gdy inny gest ruszyl kamera (wtedy z != to, co sami ustawilismy)
+    if (ster.nad == null || ostatnieZ == null || Math.abs(poz.z - ostatnieZ) > 0.3) {
+      const zt = zTerenu(poz.x, poz.y); ster.nad = zt == null ? null : Math.max(poz.z - zt, NAD_TERENEM);
+    } else if (ster.nad >= 150 && nadTerenemTeraz != null) ster.nad = nadTerenemTeraz;   // wysoko nie sledzimy terenu - zadana = rzeczywista
+    const nad = ster.nad;
+    const vmax = predkoscMax(nad), k = 1 - Math.exp(-dt / JOY.CZAS), [sx, sf] = wychylenie();
+    const vzCel = wys * Math.max(3, (nad == null ? 50 : nad) * 0.5);
+    ster.vf += (sf * vmax - ster.vf) * k; ster.vr += (sx * vmax - ster.vr) * k; ster.vz += (vzCel - ster.vz) * k;
+    if (!joy && Math.abs(ster.vf) < 0.02 && Math.abs(ster.vr) < 0.02) ster.vf = ster.vr = 0;
+    if (!wys && Math.abs(ster.vz) < 0.02) ster.vz = 0;
+    ster.vmax = vmax;
+    const f = [-Math.sin(v.yaw), Math.cos(v.yaw)], r = [Math.cos(v.yaw), Math.sin(v.yaw)];
+    const x = poz.x + (f[0] * ster.vf + r[0] * ster.vr) * dt, y = poz.y + (f[1] * ster.vf + r[1] * ster.vr) * dt;
+    let z = poz.z + ster.vz * dt;
+    if (nad != null) {
+      ster.nad = Math.max(nad + ster.vz * dt, NAD_TERENEM);
+      if (ster.nad < 150) {
+        // jak w krokDoPrzodu: wysokosc nad terenem zostaje; wygladzenie 0,2 s tlumi szum terenu z punktow
+        const zt = zTerenu(x, y);
+        if (zt != null) z = poz.z + (zt + ster.nad - poz.z) * (1 - Math.exp(-dt / 0.2));
+      }
+    }
+    poz.set(x, y, z);
+    nadTerenem(null);
+    ostatnieZ = poz.z;
+  });
+
+  // ---------------------------------------------------------------- GPS
+  let poz = null;          // {E, N, alt, dokl, z (wysokosc terenu z chmury albo zapas)}
+  let sledz = false;
+  let zTerenZChmury = false;
+
+  const wGranicach = (E, N) => granice && E >= granice.minE && E <= granice.maxE && N >= granice.minN && N <= granice.maxN;
+
+  function nowaPozycja(lon, lat, alt, dokl) {
+    const [E, N] = proj4('EPSG:4326', 'EPSG:2180', [lon, lat]);
+    nowaPozycja2180(E, N, alt, dokl);
+  }
+  function nowaPozycja2180(E, N, alt, dokl) {
+    const poprz = poz;
+    poz = { E, N, alt, dokl, z: poprz && zTerenZChmury ? poprz.z : zapasZ(alt) };
+    zTerenZChmury = false;
+    opisPozycji();
+    if (sledz && wGranicach(E, N)) {
+      // Kamera podaza: przesuwamy ja o tyle, o ile przesunal sie punkt - zostaje kat i odleglosc ustawione palcem.
+      if (poprz) { const v = view(); v.position.x += E - poprz.E; v.position.y += N - poprz.N; }
+      else idzNadPozycje();
+    }
+  }
+  function opisPozycji() {
+    if (!poz) return;
+    const el = q('pozycja');
+    el.style.display = 'block';
+    el.textContent = 'E ' + poz.E.toFixed(0) + '  N ' + poz.N.toFixed(0) + (poz.dokl ? '  (±' + poz.dokl.toFixed(0) + ' m)' : '') +
+      (!granice || wGranicach(poz.E, poz.N) ? '' : '  - poza danymi');
+  }
+  // Wysokosc zapasowa, zanim pobierzemy teren z chmury: wysokosc GPS przycieta do zakresu danych.
+  function zapasZ(alt) {
+    if (!granice) return alt || 0;
+    if (alt == null || !isFinite(alt)) return (granice.minZ + granice.maxZ) / 2;
+    return Math.min(Math.max(alt, granice.minZ), granice.maxZ);
+  }
+
+  let obserwacja = null;
+  function startGps() {
+    if (par.get('gps')) {                                   // test bez czujnika
+      const [E, N, h] = par.get('gps').split(',').map(Number);
+      nowaPozycja2180(E, N, h, 5);
+      return;
+    }
+    if (!navigator.geolocation) { komunikat('Brak GPS w tej przeglądarce'); return; }
+    obserwacja = navigator.geolocation.watchPosition(
+      p => nowaPozycja(p.coords.longitude, p.coords.latitude, p.coords.altitude, p.coords.accuracy),
+      err => {
+        // Brak uprawnienia albo sygnału: ponawiamy co 5 s (uprawnienie mogło zostać przyznane chwilę później).
+        navigator.geolocation.clearWatch(obserwacja);
+        setTimeout(startGps, 5000);
+      },
+      { enableHighAccuracy: true, maximumAge: 1000, timeout: 20000 });
+  }
+
+  // Wysokosc terenu pod pozycja: bierzemy punkt chmury widoczny na ekranie w miejscu znacznika (kilka przyblizen).
+  function terenPodPozycja() {
+    if (!poz || !chmura) return;
+    const r = viewer.renderer.domElement, W = r.clientWidth, H = r.clientHeight;
+    let z = poz.z;
+    for (let i = 0; i < 3; i++) {
+      const s = rzut(poz.E, poz.N, z);
+      if (!s || !s.przed || s.x < 0 || s.x > W || s.y < 0 || s.y > H) return;
+      const I = Potree.Utils.getMousePointCloudIntersection({ x: s.x, y: s.y }, kamera(), viewer, viewer.scene.pointclouds);
+      if (!I) return;
+      z = I.location.z;
+    }
+    poz.z = z; zTerenZChmury = true;
+  }
+
+  function idzNadPozycje() {
+    if (!poz) { komunikat('Czekam na sygnał GPS...'); return; }
+    if (!wGranicach(poz.E, poz.N)) { komunikat('Jesteś poza obszarem danych'); return; }
+    lec([poz.E, poz.N, poz.z], 1000, view().yaw, -35 * DEG);
+    setTimeout(terenPodPozycja, 1500);
+  }
+
+  q('bGdzie').onclick = () => {
+    if (!poz) { komunikat('Czekam na sygnał GPS...'); return; }
+    if (!wGranicach(poz.E, poz.N)) { komunikat('Jesteś poza obszarem danych'); return; }
+    idzNadPozycje();
+  };
+  function ustawSledzenie(w) { sledz = w; q('bSledz').classList.toggle('wl', w); }
+  q('bSledz').onclick = () => {
+    ustawSledzenie(!sledz);
+    if (sledz) {
+      if (!poz) komunikat('Czekam na sygnał GPS...');
+      else if (!wGranicach(poz.E, poz.N)) komunikat('Jesteś poza obszarem danych');
+      else idzNadPozycje();
+    }
+  };
+  // Widok z gory: nad punktem na srodku ekranu, polnoc u gory, ta sama odleglosc.
+  q('bGora').onclick = () => {
+    const P = punktSrodka(), v = view();
+    const dist = Math.max(Math.hypot(P[0] - v.position.x, P[1] - v.position.y, P[2] - v.position.z), 50);
+    lec(P, dist, 0, -Math.PI / 2 + 0.0001);
+  };
+
+
+  // ---------------------------------------------------------------- kompas (2026-12-09)
+  // Prośba użytkownika: "możesz zacząć używać magnetometru, aby zmieniać kierunek patrzenia".
+  // Telefon trzymany pionowo, patrzymy tylnym aparatem: kierunek patrzenia = oś -z urządzenia. Macierz obrotu W3C
+  // (Z-X'-Y'') daje dla niej składowe świata: E = -(cos g sin a sin b + cos a sin g), N = cos a cos g sin b - sin a sin g.
+  // Sprawdzenie: a=90, b=90, g=0 -> E=-1, N=0, czyli patrzymy na zachód (telefon obrócony o 90 st. przeciwnie do
+  // zegara od północy). W Potree kierunek = [-sin yaw, cos yaw] = [E, N], więc yaw = atan2(-E, N) (yaw 0 = północ,
+  // rośnie przeciwnie do zegara; dla zachodu yaw = +90 st.). Gdy telefon leży płasko, oś -z patrzy w dół i kierunek
+  // jest niestabilny - wtedy bierzemy kierunek "góry ekranu" (z screen.orientation.angle). Przy pionowym telefonie
+  // kąt ekranu nie ma znaczenia, bo aparat jest sztywno związany z urządzeniem.
+  // Poprawki do osi siatki 1992: kierunek siatki = magnetyczny + deklinacja - zbieżność południków, a yaw = -kierunek,
+  // więc yawSiatki = yawMagnetyczny - deklinacja + zbieżność. Deklinacja w Polsce ok. +6,5 st. (na wschód, 2026),
+  // zbieżność południków układu 1992 = (lon - 19 st.) * sin(lat).
+  const DEKLINACJA = 6.5;   // [st.]
+  let kompas = false, kompasCel = null, kompasZdarzenie = false, tKompas = null;
+  function zbieznosc() {
+    const ref = poz ? [poz.E, poz.N] : granice ? [(granice.minE + granice.maxE) / 2, (granice.minN + granice.maxN) / 2] : null;
+    if (!ref) return 0;
+    const [lon, lat] = proj4('EPSG:2180', 'EPSG:4326', ref);
+    return (lon - 19) * Math.sin(lat * DEG);
+  }
+  function yawMagnetyczny(e) {
+    if (typeof e.webkitCompassHeading === 'number') return -e.webkitCompassHeading * DEG;   // iOS: kierunek zgodnie z zegarem
+    if (e.alpha == null || e.beta == null || e.gamma == null) return null;
+    if (e.type !== 'deviceorientationabsolute' && e.absolute !== true) return null;   // względne alpha nie wskazuje północy
+    const a = e.alpha * DEG, b = e.beta * DEG, c = e.gamma * DEG;
+    const sA = Math.sin(a), cA = Math.cos(a), sB = Math.sin(b), cB = Math.cos(b), sG = Math.sin(c), cG = Math.cos(c);
+    let E = -(cG * sA * sB + cA * sG), N = cA * cG * sB - sA * sG;   // dokąd patrzy tylny aparat
+    if (Math.hypot(E, N) < 0.35) {   // telefon prawie płasko: kierunek góry ekranu
+      const ang = ((screen.orientation && screen.orientation.angle) || 0) * DEG;
+      const xE = cG * cA - sA * sB * sG, xN = cG * sA + cA * sB * sG;    // oś x urządzenia w świecie
+      const yE = -cB * sA, yN = cA * cB;                                  // oś y urządzenia w świecie
+      E = -Math.sin(ang) * xE + Math.cos(ang) * yE; N = -Math.sin(ang) * xN + Math.cos(ang) * yN;
+    }
+    return Math.atan2(-E, N);
+  }
+  function naKompas(e) {
+    const y = yawMagnetyczny(e); if (y == null) return;
+    kompasZdarzenie = true;
+    kompasCel = y - DEKLINACJA * DEG + zbieznosc() * DEG;
+  }
+  function ustawKompas(w) {
+    clearTimeout(tKompas);
+    if (w) {
+      if (!('DeviceOrientationEvent' in window)) { komunikat('Brak kompasu w telefonie'); return; }
+      kompas = true; kompasCel = null; kompasZdarzenie = false;
+      window.addEventListener('deviceorientationabsolute', naKompas, true);
+      window.addEventListener('deviceorientation', naKompas, true);   // zapas: iOS (webkitCompassHeading) albo absolute === true
+      komunikat('Kompas: obróć się z telefonem');
+      // Brak czujnika = zdarzenia nie przychodzą wcale; po 3 s wyłączamy, zamiast udawać, że działa.
+      tKompas = setTimeout(() => { if (kompas && !kompasZdarzenie) { ustawKompas(false); komunikat('Brak kompasu w telefonie'); } }, 3000);
+    } else {
+      kompas = false; kompasCel = null;
+      window.removeEventListener('deviceorientationabsolute', naKompas, true);
+      window.removeEventListener('deviceorientation', naKompas, true);
+    }
+    q('bKompas').classList.toggle('wl', kompas);
+  }
+  q('bKompas').onclick = () => ustawKompas(!kompas);
+  window.kompasPoprawka = () => ({ deklinacja: DEKLINACJA, zbieznosc: zbieznosc() });
+  // Wygładzanie w każdej klatce: yaw zbliża się do celu po najkrótszym kącie (15% różnicy), drgania < 0,5 st. pomijamy.
+  viewer.addEventListener('update_start', () => {
+    if (!kompas || kompasCel == null) return;
+    const v = view();
+    const r = Math.atan2(Math.sin(kompasCel - v.yaw), Math.cos(kompasCel - v.yaw));
+    if (Math.abs(r) < 0.5 * DEG) return;
+    v.yaw += r * 0.15;
+  });
+
+  // ---------------------------------------------------------------- znacznik pozycji (nakladka SVG)
+  // Rzutowanie reczne z macierzy kamery (bez klas THREE - ich nie ma w globalnym zasiegu strony).
+  function rzut(x, y, z) {
+    const c = kamera(), M = c.matrixWorldInverse.elements, Pm = c.projectionMatrix.elements;
+    const cx = M[0] * x + M[4] * y + M[8] * z + M[12], cy = M[1] * x + M[5] * y + M[9] * z + M[13], cz = M[2] * x + M[6] * y + M[10] * z + M[14];
+    const px = Pm[0] * cx + Pm[4] * cy + Pm[8] * cz + Pm[12], py = Pm[1] * cx + Pm[5] * cy + Pm[9] * cz + Pm[13];
+    const pw = Pm[3] * cx + Pm[7] * cy + Pm[11] * cz + Pm[15];
+    const W = viewer.renderer.domElement.clientWidth, H = viewer.renderer.domElement.clientHeight;
+    return { cx, cy, cz, przed: cz < 0, x: (px / pw * 0.5 + 0.5) * W, y: (-py / pw * 0.5 + 0.5) * H, w: pw };
+  }
+  const svg = q('nakladka'), NS = 'http://www.w3.org/2000/svg';
+  const el = (t, a) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); svg.appendChild(e); return e; };
+  const slup = el('line', { stroke: '#ff2a1f', 'stroke-width': 4, 'stroke-linecap': 'round', opacity: 0.9 });
+  const kula = el('circle', { r: 14, fill: '#ff2a1f', stroke: '#fff', 'stroke-width': 4 });
+  const strzalka = el('polygon', { points: '0,-18 14,14 0,6 -14,14', fill: '#ff2a1f', stroke: '#fff', 'stroke-width': 3 });
+  let licznik = 0;
+  viewer.addEventListener('update', () => {
+    if (!poz) { slup.style.display = kula.style.display = strzalka.style.display = 'none'; return; }
+    if (++licznik % 90 === 0) terenPodPozycja();            // ok. co 1,5 s doprecyzuj wysokosc z chmury
+    const W = innerWidth, H = innerHeight;
+    const a = rzut(poz.E, poz.N, poz.z), b = rzut(poz.E, poz.N, poz.z + 3000);
+    let widoczna = a.przed && a.x >= 0 && a.x <= W && a.y >= 0 && a.y <= H;
+    kula.style.display = widoczna ? '' : 'none';
+    if (widoczna) { kula.setAttribute('cx', a.x); kula.setAttribute('cy', a.y); }
+    // Slup od terenu w gore (3000 m), przyciety do plaszczyzny bliskiej kamery.
+    const blisko = -0.5;
+    if (!(a.cz < blisko) && !(b.cz < blisko)) { slup.style.display = 'none'; }
+    else {
+      let A = a, B = b;
+      if (!(A.cz < blisko) || !(B.cz < blisko)) {
+        const pt = (A.cz < blisko) ? B : A;   // punkt za kamera
+        const ok = (A.cz < blisko) ? A : B;
+        const tt = (blisko - ok.cz) / (pt.cz - ok.cz);
+        const cx = ok.cx + (pt.cx - ok.cx) * tt, cy = ok.cy + (pt.cy - ok.cy) * tt, cz = blisko;
+        const Pm = kamera().projectionMatrix.elements;
+        const px = Pm[0] * cx + Pm[4] * cy + Pm[8] * cz + Pm[12], py = Pm[1] * cx + Pm[5] * cy + Pm[9] * cz + Pm[13], pw = Pm[3] * cx + Pm[7] * cy + Pm[11] * cz + Pm[15];
+        const q = { x: (px / pw * 0.5 + 0.5) * W, y: (-py / pw * 0.5 + 0.5) * H };
+        if (A.cz < blisko) B = q; else A = q;
+      }
+      slup.setAttribute('x1', A.x); slup.setAttribute('y1', A.y); slup.setAttribute('x2', B.x); slup.setAttribute('y2', B.y);
+      slup.style.display = '';
+    }
+    // Poza ekranem: strzalka przy krawedzi wskazuje kierunek do pozycji.
+    if (widoczna) strzalka.style.display = 'none';
+    else {
+      let dx = a.x - W / 2, dy = a.y - H / 2;
+      if (!a.przed) { dx = -dx; dy = -dy; }
+      const n = Math.hypot(dx, dy) || 1; dx /= n; dy /= n;
+      const m = 40, t = Math.min((W / 2 - m) / (Math.abs(dx) || 1e-6), (H / 2 - m - 80) / (Math.abs(dy) || 1e-6));
+      strzalka.setAttribute('transform', 'translate(' + (W / 2 + dx * t) + ',' + (H / 2 + dy * t) + ') rotate(' + (Math.atan2(dy, dx) * 180 / Math.PI + 90) + ')');
+      strzalka.style.display = '';
+    }
+  });
+
+  wczytaj();
+  if (!naPC || par.get('gps')) startGps();
+</script></body></html>

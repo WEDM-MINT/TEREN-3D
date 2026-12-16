@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Teren 3D</title>
+<style>
+  /* Ekran startowy: lista chmur z karty SD, duze przyciski pod palec. */
+  html, body { margin: 0; background: #14201a; color: #eef3ef; font: 18px/1.4 sans-serif; }
+  body { padding: 20px 16px 40px; max-width: 720px; margin: 0 auto; }
+  h1 { font-size: 26px; margin: 8px 0 4px; }
+  .pod { color: #9fb5a8; font-size: 15px; margin-bottom: 20px; }
+  button, a.chm { display: block; width: 100%; box-sizing: border-box; margin: 0 0 14px; padding: 20px 18px; text-align: left;
+    background: #2a6b46; color: #fff; border: 0; border-radius: 14px; font-size: 21px; text-decoration: none; }
+  button:active, a.chm:active { background: #3a8d5e; }
+  a.chm small { display: block; font-size: 14px; color: #cfe5d8; margin-top: 4px; }
+  button.drugi { background: #33423a; font-size: 18px; }
+  .komunikat { background: #3a2f12; border-radius: 12px; padding: 14px 16px; margin-bottom: 16px; }
+  .komunikat b { display: block; margin-bottom: 4px; }
+</style></head><body>
+<h1>Teren 3D</h1>
+<div class="pod">Chmury punktów z folderu TEREN3D</div>
+<div id="tresc">Szukam chmur...</div>
+<button class="drugi" onclick="odswiez()">Odśwież listę</button>
+<script>
+  // Lista pochodzi z aplikacji (adres /lista.json): foldery TEREN3D/<nazwa> z plikiem metadata.json na karcie SD.
+  // Parametry ?baza=... przekazujemy dalej do widoku (tryb testowy na komputerze).
+  const par = new URLSearchParams(location.search);
+  const dalej = par.get('baza') ? '&baza=' + encodeURIComponent(par.get('baza')) : '';
+  async function odswiez() {
+    const t = document.getElementById('tresc');
+    try {
+      const l = await (await fetch('lista.json', { cache: 'no-store' })).json();
+      if (!l.dostep) {
+        t.innerHTML = '<div class="komunikat"><b>Brak dostępu do plików</b>Aby odczytać chmury z pamięci telefonu, zezwól aplikacji na dostęp do wszystkich plików.</div>' +
+          '<button onclick="Android.otworzUstawienia()">Otwórz ustawienia</button>';
+        return;
+      }
+      if (!l.chmury.length) {
+        t.innerHTML = '<div class="komunikat"><b>Nie znalazłem chmur</b>' + (window.Android ? 'W pamięci telefonu (albo na karcie)' : 'Na dysku') + ' utwórz folder <b style="display:inline">TEREN3D</b>, a w nim podfoldery z plikami metadata.json, hierarchy.bin i octree.bin (np. TEREN3D/sudety/metadata.json).' +
+          '<br><br>Przeszukane: ' + (l.wolumeny.join(', ') || 'brak nośników') + '</div>';
+        return;
+      }
+      t.innerHTML = '';
+      for (const c of l.chmury) {
+        const a = document.createElement('a');
+        a.className = 'chm';
+        a.href = 'widok.html?chmura=' + encodeURIComponent(c.nazwa).replaceAll('%2F', '/') + dalej;
+        a.textContent = c.nazwa;
+        const m = document.createElement('small'); m.textContent = c.zrodlo; a.appendChild(m);
+        t.appendChild(a);
+      }
+    } catch (e) {
+      t.innerHTML = '<div class="komunikat"><b>Błąd listy</b>' + e + '</div>';
+    }
+  }
+  window.odswiez = odswiez;
+  odswiez();
+</script></body></html>

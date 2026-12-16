@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Zestaw ikon ~/WEDM/IKONY ("teren-3d"): fiolet jako tlo adaptive icon -->
+<resources>
+    <color name="ic_app_bg">#4B286E</color>
+</resources>

@@ -1,0 +1,9 @@
+build/
+.gradle/
+local.properties
+app/build/
+app/.cxx/
+.kotlin/
+*.class
+# Gotowy Potree jest częścią programu; bez tego wyjątku repozytorium działało tylko na komputerze autora (#5, 2026-12-16)
+!/app/src/main/assets/potree/build/
