@@ -12,7 +12,7 @@ import zipfile
 from pathlib import Path
 
 PROGRAM = Path(__file__).resolve().parent
-PLIKI = ["Teren3D.bat", "Pobierz_Sudety.bat", "teren3d_pc.py", "mapki.py", "przygotuj_dane.py", "wymagania_dane.txt",
+PLIKI = ["Teren3D.bat", "Pobierz_Sudety.bat", "Pobierz_Sudety_1m.bat", "teren3d_pc.py", "mapki.py", "przygotuj_dane.py", "wymagania_dane.txt",
          "README.md", "LICENSE", "docs/WLASNE_DANE.md", "docs/obrazy", "android/app/src/main/assets"]
 
 

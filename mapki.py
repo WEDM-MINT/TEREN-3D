@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Gotowe mapki (Śnieżka, Sudety) z wydania na GitHubie (zgłoszenie #1, 2026-12-16).
+"""Gotowe mapki (Śnieżka, Sudety co 2 m i co 1 m - #7) z wydania na GitHubie (zgłoszenie #1, 2026-12-16).
 
     python mapki.py pobierz sniezka            pobiera do folderu TEREN3D; przerwane pobieranie można wznowić tym samym poleceniem
     python mapki.py spakuj FOLDER NAZWA CEL    (dla autora) dzieli mapkę na pliki do wydania
@@ -117,7 +117,7 @@ def main():
     a = argparse.ArgumentParser(description="Gotowe mapki dla Teren 3D")
     s = a.add_subparsers(dest="co", required=True)
     p = s.add_parser("pobierz")
-    p.add_argument("nazwa", choices=["sniezka", "sudety"])
+    p.add_argument("nazwa", choices=["sniezka", "sudety", "sudety_1m"])
     p.add_argument("--cel", help="folder TEREN3D (domyślnie ten sam, który otwiera program)")
     p = s.add_parser("spakuj")
     for n in ("folder", "nazwa", "cel"):

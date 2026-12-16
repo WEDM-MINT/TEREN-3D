@@ -22,12 +22,12 @@ Układ na telefonie. Przyciski znikają w czasie oglądania, stuknięcie w mapę
 
 1. Pobierz `Teren3D-Windows.zip` z działu Releases i rozpakuj. Mapka Śnieżki jest w środku.
 2. Kliknij dwa razy `Teren3D.bat`. Gdy Windows ostrzeże przed nieznanym programem, wybierz "Więcej informacji", a potem "Uruchom mimo to".
-3. Całe Sudety (9,3 GB) pobiera `Pobierz_Sudety.bat`. Przerwane pobieranie można uruchomić jeszcze raz, ruszy od tego samego miejsca.
+3. Całe Sudety pobiera `Pobierz_Sudety.bat` (punkt co 2 m, 9,3 GB) albo `Pobierz_Sudety_1m.bat` (punkt co 1 m, 34,5 GB, najwięcej szczegółów). Przerwane pobieranie można uruchomić jeszcze raz, ruszy od tego samego miejsca.
 
 **Linux** (wystarczy Python 3.9 lub nowszy, bez dodatkowych bibliotek):
 
 1. Pobierz repozytorium.
-2. Pobierz mapkę: `python3 mapki.py pobierz sniezka` albo `python3 mapki.py pobierz sudety`.
+2. Pobierz mapkę: `python3 mapki.py pobierz sniezka` albo `python3 mapki.py pobierz sudety` (dokładniejsza wersja: `sudety_1m`).
 3. Uruchom: `python3 teren3d_pc.py`
 
 Internet jest potrzebny tylko do pobrania.
@@ -52,8 +52,9 @@ Jeden palec rozgląda się, dwa palce przesuwają i przybliżają, kółko "idź
 |---|---|---|---|
 | `sniezka` | polska strona Śnieżki, punkt co 1 m | 8,9 mln | 60 MB |
 | `sudety` | polskie Sudety, punkt co 2 m | 1,3 mld | 9,3 GB |
+| `sudety_1m` | polskie Sudety, punkt co 1 m | 5,2 mld | 34,5 GB |
 
-To sam grunt, bez drzew i budynków. Źródło danych: GUGiK, geoportal.gov.pl (numeryczny model terenu). Dane przetworzone: zamienione na punkty z cieniowaniem terenu, Sudety przerzedzone.
+To sam grunt, bez drzew i budynków. Źródło danych: GUGiK, geoportal.gov.pl (numeryczny model terenu). Dane przetworzone: zamienione na punkty z cieniowaniem terenu, mapka `sudety` przerzedzona, `sniezka` i `sudety_1m` mają wszystkie punkty.
 
 ## Własne dane
 
