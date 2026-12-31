@@ -28,9 +28,9 @@ Układ na telefonie. Przyciski znikają w czasie oglądania, stuknięcie w mapę
 - **Kolory:** szarości albo kolory wysokości z suwakiem zakresu.
 - **Satelita:** otwiera to samo miejsce w mapach Google. To jedyny przycisk, który korzysta z internetu, i tylko po naciśnięciu.
 
-### W przygotowaniu: drzewa i budynki
+### Drzewa i budynki
 
-Program umie też pokazać drzewa, budynki i linie energetyczne z pomiaru laserowego. Dane dla całych Sudetów mają ok. 70 GB i nie ma ich jeszcze w Releases. Tak wygląda z nimi Kłodzko z twierdzą i las nad Karpaczem:
+Drzewa, budynki i linie energetyczne z pomiaru laserowego pobiera się osobno, bo dla całych Sudetów mają ok. 70 GB. Są podzielone na arkusze, więc można wziąć tylko swoją okolicę: `Pobierz_Drzewa_i_Budynki.bat` albo `python3 mapki.py pobierz pokrycie` pokaże listę arkuszy z miejscowościami i zapyta, które pobrać. Kłodzko z twierdzą i las nad Karpaczem:
 
 | | |
 |---|---|
@@ -59,7 +59,7 @@ Przycisk "Kolory" przełącza szarości i kolory wysokości. Suwak ustawia zakre
 ## Uruchomienie na telefonie (Android 11 lub nowszy)
 
 1. Zainstaluj plik APK z działu Releases.
-2. Pobierz mapkę na komputerze (jak wyżej) i skopiuj jej folder (np. `TEREN3D/sniezka`) do folderu `TEREN3D` w pamięci telefonu. Opisy to foldery `podpisy` i `woda`, kopiuje się je obok mapki.
+2. Pobierz mapkę na komputerze (jak wyżej) i skopiuj jej folder (np. `TEREN3D/sniezka`) do folderu `TEREN3D` w pamięci telefonu. Opisy to foldery `podpisy` i `woda`, a drzewa i budynki to folder `pokrycie`. Kopiuje się je obok mapki.
 3. Uruchom aplikację i zezwól na dostęp do plików. Bez tego nie odczyta folderu z mapkami.
 
 Aplikacja nie ma uprawnienia do internetu, więc niczego nie wysyła ani nie pobiera i nie aktualizuje się sama. Nową wersję instaluje się po usunięciu starej, mapki w folderze `TEREN3D` zostają. Pobieraj ją tylko z działu Releases tego repozytorium.
@@ -76,7 +76,7 @@ Jeden palec rozgląda się, dwa palce przesuwają i przybliżają, kółko "idź
 
 Do tego paczka `opisy` (267 MB): drogi, szlaki, nazwy, obiekty i woda na mapki Sudetów.
 
-Mapki to sam grunt, bez drzew i budynków. Źródło danych: GUGiK, geoportal.gov.pl (numeryczny model terenu). Dane przetworzone: zamienione na punkty z cieniowaniem terenu, mapka `sudety` przerzedzona, `sniezka` i `sudety_1m` mają wszystkie punkty.
+Mapki to sam grunt. Drzewa i budynki to osobne pobieranie, ok. 70 GB dla całych Sudetów. Źródło danych: GUGiK, geoportal.gov.pl (numeryczny model terenu). Dane przetworzone: zamienione na punkty z cieniowaniem terenu, mapka `sudety` przerzedzona, `sniezka` i `sudety_1m` mają wszystkie punkty.
 
 ## Własne dane
 

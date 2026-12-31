@@ -3,6 +3,7 @@
 
     python mapki.py pobierz sniezka            pobiera do folderu TEREN3D; przerwane pobieranie można wznowić tym samym poleceniem
     python mapki.py pobierz opisy              drogi, nazwy, szlaki, obiekty i woda na mapki Sudetów (#48)
+    python mapki.py pobierz pokrycie           drzewa, budynki i linie; pyta, które arkusze (--arkusze wszystko | karkonosze | M-33-44-C,...) (#49)
     python mapki.py spakuj FOLDER NAZWA CEL    (dla autora) dzieli mapkę na pliki do wydania
 
 GitHub przyjmuje w wydaniu pliki poniżej 2 GiB, dlatego octree.bin jest dzielony na części.
@@ -10,6 +11,7 @@ GitHub przyjmuje w wydaniu pliki poniżej 2 GiB, dlatego octree.bin jest dzielon
 import argparse
 import hashlib
 import json
+import re
 import shutil
 import sys
 import urllib.request
@@ -17,6 +19,8 @@ import zipfile
 from pathlib import Path
 
 ADRES = "https://github.com/WEDM-MINT/TEREN-3D/releases/download/mapki-1/"
+ADRES_POKRYCIA = "https://github.com/WEDM-MINT/TEREN-3D/releases/download/pokrycie-1/"
+KARKONOSZE = ("M-33-44-C", "M-33-44-D", "M-33-43-D", "M-33-56-B")
 CZESC = 1_900_000_000
 BLOK = 1 << 20
 PLIKI = ("metadata.json", "hierarchy.bin", "octree.bin")
@@ -131,6 +135,43 @@ def pobierz_opisy(korzen, adres=ADRES):
     print(f"Gotowe: opisy w {korzen}")
 
 
+def wybor_arkuszy(spis, tekst):
+    """"wszystko", "karkonosze" albo numery z listy lub nazwy arkuszy po przecinku -> nazwy arkuszy."""
+    t = tekst.strip().lower()
+    if t in ("wszystko", "karkonosze"):
+        return [a["nazwa"] for a in spis if t == "wszystko" or a["nazwa"] in KARKONOSZE]
+    nazwy, wynik = {a["nazwa"].lower(): a["nazwa"] for a in spis}, []
+    for x in t.replace(",", " ").split():
+        n = spis[int(x) - 1]["nazwa"] if x.isdecimal() and 0 < int(x) <= len(spis) else nazwy.get(x)
+        if not n:
+            sys.exit(f"Nie ma takiego arkusza: {x}")
+        wynik += [n, *(b for b in nazwy.values() if b.startswith(n + "-latka"))]      # łatka uzupełnia dziurę w swoim arkuszu
+    return list(dict.fromkeys(wynik))
+
+
+def pobierz_pokrycie(korzen, arkusze=None, adres=ADRES_POKRYCIA):
+    """Arkusze drzew, budynków i linii -> TEREN3D/pokrycie. Spis dla programu powstaje po każdym arkuszu, więc widać już to, co pobrane."""
+    with urllib.request.urlopen(adres + "pokrycie.spis.json", timeout=60) as r:
+        spis = json.load(r)
+    if any(not re.fullmatch(r"[A-Za-z0-9-]+", a["nazwa"]) for a in spis):
+        sys.exit("Błędny spis arkuszy.")
+    f = korzen / "pokrycie"
+    f.mkdir(exist_ok=True)
+    if arkusze is None:
+        for i, a in enumerate(spis, 1):
+            print(f"{i:3}. {a['nazwa']:16}{a['bajty'] / 1e9:5.1f} GB  {', '.join(a['miejsca'])}{'  (jest)' if (f / a['nazwa']).exists() else ''}")
+        print(f"Razem {sum(a['bajty'] for a in spis) / 1e9:.0f} GB. Pobrać można po kawałku, w dowolnej kolejności.")
+        arkusze = input("Numery po przecinku, karkonosze albo wszystko: ")
+    for n in wybor_arkuszy(spis, arkusze):
+        if not (f / n).exists():
+            print(n)
+            pobierz(n, f, adres)
+        jest = [{k: a[k] for k in ("nazwa", "min", "max")} for a in spis if (f / a["nazwa"]).is_dir()]
+        (f / "spis.json.tmp").write_text(json.dumps(jest), encoding="utf-8")
+        (f / "spis.json.tmp").replace(f / "spis.json")
+    print(f"Gotowe: pokrycie w {f}")
+
+
 def main():
     # Przenośny Python z paczki dla Windows nie szuka modułów obok skryptu (#5).
     sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -138,8 +179,9 @@ def main():
     a = argparse.ArgumentParser(description="Gotowe mapki dla Teren 3D")
     s = a.add_subparsers(dest="co", required=True)
     p = s.add_parser("pobierz")
-    p.add_argument("nazwa", choices=["sniezka", "sudety", "sudety_1m", "opisy"])
+    p.add_argument("nazwa", choices=["sniezka", "sudety", "sudety_1m", "opisy", "pokrycie"])
     p.add_argument("--cel", help="folder TEREN3D (domyślnie ten sam, który otwiera program)")
+    p.add_argument("--arkusze", help="do pokrycia: wszystko, karkonosze albo nazwy po przecinku; bez tego program zapyta")
     p = s.add_parser("spakuj")
     for n in ("folder", "nazwa", "cel"):
         p.add_argument(n)
@@ -151,7 +193,10 @@ def main():
         korzen = folder_danych(o.cel)
         korzen.mkdir(parents=True, exist_ok=True)
         try:
-            pobierz_opisy(korzen) if o.nazwa == "opisy" else pobierz(o.nazwa, korzen)
+            if o.nazwa == "pokrycie":
+                pobierz_pokrycie(korzen, o.arkusze)
+            else:
+                pobierz_opisy(korzen) if o.nazwa == "opisy" else pobierz(o.nazwa, korzen)
         except OSError as e:
             sys.exit(f"\nNie udało się pobrać ({e}). Uruchom to samo polecenie jeszcze raz, a ruszy od tego miejsca.")
 

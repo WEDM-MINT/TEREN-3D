@@ -45,5 +45,17 @@ with tempfile.TemporaryDirectory() as d:
         except SystemExit as e:
             assert not dobra and "Błędna" in str(e)
     assert not (d / "obcy.txt").exists()
+    # pokrycie arkuszami (#49): łatka idzie ze swoim arkuszem, spis programu tylko z tego, co pobrane
+    ark = [{"nazwa": n, "min": [0, 0], "max": [1, 1], "bajty": 1, "miejsca": ["X"]} for n in ("M-33-44-C", "M-33-57-B", "M-33-57-B-latka")]
+    for a in ark:
+        mapki.spakuj(zr, a["nazwa"], wyd, czesc=10_000)
+    (wyd / "pokrycie.spis.json").write_text(json.dumps(ark))
+    mapki.pobierz_pokrycie(cel, "2", adres)
+    ma = lambda: [a["nazwa"] for a in json.loads((cel / "pokrycie/spis.json").read_text())]
+    assert ma() == ["M-33-57-B", "M-33-57-B-latka"]
+    mapki.pobierz_pokrycie(cel, "karkonosze", adres)
+    assert ma() == [a["nazwa"] for a in ark] and (cel / "pokrycie/M-33-44-C/octree.bin").read_bytes() == dane["octree.bin"]
+    assert mapki.wybor_arkuszy(ark, "wszystko") == ma(), ma()
+    assert not any("pokrycie" in c for c in teren3d_pc.chmury(cel)), teren3d_pc.chmury(cel)
     s.shutdown()
 print("test_mapki: OK")
