@@ -45,6 +45,7 @@ public class MainActivity extends Activity {
 
     private WebView web;
     private boolean pytalismyOPliki = false;
+    private volatile List<File> korzenieZapas;   // folder(y) TEREN3D; strona pyta o pliki tysiące razy, a szukanie po nośnikach trwa (#36)
 
     @Override
     protected void onCreate(Bundle b) {
@@ -72,6 +73,17 @@ public class MainActivity extends Activity {
                 return obsluz(u, r.getRequestHeaders());
             }
 
+            /** Brak pamięci zabija proces strony; bez tej obsługi system zamyka całą aplikację (#36, 2026-12-27). */
+            @Override
+            public boolean onRenderProcessGone(WebView v, android.webkit.RenderProcessGoneDetail d) {
+                android.widget.Toast.makeText(MainActivity.this, "Zabrakło pamięci, uruchamiam mapę od nowa", android.widget.Toast.LENGTH_LONG).show();
+                ((android.view.ViewGroup) v.getParent()).removeView(v);
+                v.destroy();
+                web = null;
+                recreate();
+                return true;
+            }
+
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 return !HOST.equals(r.getUrl().getHost());   // poza naszym adresem nic nie otwieramy
@@ -88,25 +100,39 @@ public class MainActivity extends Activity {
             requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,
                     Manifest.permission.ACCESS_COARSE_LOCATION}, ZADANIE_GPS);
 
-        if (b == null) web.loadUrl("https://" + HOST + "/index.html");
-        else web.restoreState(b);
+        if (b == null || web.restoreState(b) == null) web.loadUrl("https://" + HOST + "/index.html");
     }
 
     @Override
     protected void onSaveInstanceState(Bundle b) {
         super.onSaveInstanceState(b);
-        web.saveState(b);
+        if (web != null) web.saveState(b);
     }
 
     @Override
     protected void onResume() {
         super.onResume();
+        web.onResume();
+        korzenieZapas = null;
         if (!maDostepDoPlikow()) {
             if (!pytalismyOPliki) { pytalismyOPliki = true; pokazProsbeOPliki(); }
         } else {
             // Po powrocie z ustawien (albo po wlozeniu karty) odswiez liste chmur na ekranie startowym.
             web.evaluateJavascript("if (window.odswiez) odswiez();", null);
         }
+    }
+
+    /** W tle strona nie rysuje i nie używa GPS ani kompasu, żeby nie zużywać baterii (#36). */
+    @Override
+    protected void onPause() {
+        super.onPause();
+        if (web != null) web.onPause();
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (web != null) web.destroy();
+        super.onDestroy();
     }
 
     @Override
@@ -183,11 +209,14 @@ public class MainActivity extends Activity {
     }
 
     private List<File> korzenie() {
-        List<File> k = new ArrayList<>();
+        List<File> k = korzenieZapas;
+        if (k != null) return k;
+        k = new ArrayList<>();
         for (File w : wolumeny()) {
             File t = KartaSd.korzen(w);
             if (t != null) k.add(t);
         }
+        if (!k.isEmpty()) korzenieZapas = k;
         return k;
     }
 
@@ -295,6 +324,14 @@ public class MainActivity extends Activity {
     /** Wywolania ze strony (tylko nasze strony sa ladowane w tym WebView). */
     private class Most {
         @JavascriptInterface public void otworzUstawienia() { runOnUiThread(MainActivity.this::otworzUstawieniaPlikow); }
+        /** Zdjecie satelitarne w aplikacji Mapy lub przegladarce (#27); ta aplikacja nadal nie ma dostepu do internetu. */
+        @JavascriptInterface public void otworzMape(String adres) {
+            if (!adres.startsWith("https://www.google.com/maps/")) return;
+            runOnUiThread(() -> {
+                try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(adres))); }
+                catch (android.content.ActivityNotFoundException e) { android.widget.Toast.makeText(MainActivity.this, "Brak aplikacji z mapami", android.widget.Toast.LENGTH_LONG).show(); }
+            });
+        }
         @JavascriptInterface public void zamknij() { runOnUiThread(MainActivity.this::finish); }
     }
 }

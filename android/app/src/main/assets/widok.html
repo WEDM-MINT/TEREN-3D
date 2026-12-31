@@ -27,6 +27,38 @@
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #000; touch-action: none; font-family: sans-serif; }
   #potree_render_area { position: absolute; inset: 0; }
+  body.kafle #komunikat { top: 136px; }      /* opis siatki pod panelem, nie na przycisku */
+  #siatka { z-index: 4; position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  #nazwy { z-index: 4; position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  #siatka[hidden], #nazwy[hidden] { display: none; }
+  /* Niebo (#10, 2026-12-26) leży pod przezroczystym obrazem Potree, więc teren sam je zasłania. */
+  #niebo { z-index: 0; position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  #bNiebo, #bStan, #bObiektyw, #bSatelita { z-index: 11; position: absolute; right: 10px; top: 64px; padding: 12px 18px; font-size: 18px; border: 0; border-radius: 12px; color: #fff; background: rgba(30, 60, 45, 0.88); transition: opacity 0.25s; }
+  /* Zaznaczanie (#22): przezroczysta warstwa łapie mysz tylko w czasie wskazywania. */
+  #bZaznacz { z-index: 11; position: absolute; left: 130px; top: 10px; padding: 12px 18px; font-size: 18px; border: 0; border-radius: 12px; color: #fff; background: rgba(30, 60, 45, 0.88); } #bZaznacz.wl { background: #3a8d5e; } #bZaznacz[hidden] { display: none; }
+  #zaznLap { position: absolute; inset: 0; z-index: 10; cursor: crosshair; touch-action: none; } #zaznLap[hidden] { display: none; } #zaznaczenia { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 4; }
+  #bStan { top: 118px; } #bObiektyw { top: 172px; } #bSatelita { top: 10px; right: auto; left: 130px; } #bZaznacz:not([hidden]) ~ #bSatelita { left: 248px; } #bSatelita[hidden] { display: none; }
+  #bNiebo.wl, #bStan.wl, #bObiektyw.wl { background: #3a8d5e; }
+  body.ukryte #bNiebo, body.ukryte #bSatelita, body.ukryte #bStan:not(.wl), body.ukryte #bObiektyw:not(.wl) { opacity: 0; pointer-events: none; }
+  /* Telefon w pionie: otwarty panel kolorów potrzebuje całej szerokości. */
+  @media (max-width: 560px) { body:has(#kolory:not([hidden])) #bSatelita { display: none; } }
+  /* Układ (#14, 2026-12-27): włączanie elementów w kolumnie po lewej, suwaki wysokości i czasu pionowo po prawej. --dol: pasek i przyciski wyżej/niżej na telefonie. */
+  :root { --dol: calc(236px + env(safe-area-inset-bottom)); } body.pc { --dol: 10px; }
+  #panelNieba { z-index: 11; position: absolute; right: 10px; top: 226px; bottom: var(--dol); width: 124px; box-sizing: border-box; padding: 8px; display: flex; flex-direction: column; gap: 6px; border-radius: 14px; color: #fff; background: rgba(20, 32, 26, 0.88); font-size: 15px; touch-action: auto; transition: opacity 0.25s; }
+  body.ukryte #panelNieba { opacity: 0; pointer-events: none; }
+  #panelNieba .rzad { display: flex; gap: 6px; }
+  #panelNieba button, #panelNieba input[type=date] { flex: 1; padding: 9px 2px; font-size: 14px; border: 0; border-radius: 10px; color: #fff; background: #33423a; color-scheme: dark; min-width: 0; box-sizing: border-box; }
+  #panelNieba input[type=date] { flex: 0 0 auto; width: 100%; padding: 7px 4px; font-family: inherit; }
+  #nTasma { flex: 1 1 0; min-width: 0; height: 100%; border-radius: 8px; touch-action: none; cursor: ns-resize; }
+  #panelNieba button.wl { background: #3a8d5e; }
+
+  #nTempo { text-align: center; font-size: 13px; }
+  #nOsie { flex: 1 1 0; min-height: 90px; display: flex; gap: 4px; } #nSuwakTempa { flex: 0 0 26px; width: 26px; height: 100%; margin: 0; writing-mode: vertical-lr; direction: rtl; touch-action: none; accent-color: #3a8d5e; }
+  #nCzas { text-align: center; font-size: 24px; font-weight: bold; }
+  #nOpis { font-size: 13px; line-height: 1.25; color: #cfd8d2; text-align: center; min-height: 33px; }
+  #niebo[hidden], #panelNieba[hidden], #panelNieba [hidden] { display: none; }
+  body.wskaz #potree_render_area canvas { cursor: crosshair !important; }
+  #kolory, #obiekty { z-index: 12 !important; }      /* otwarte panele przykrywają przyciski z prawej */
   #nakladka { z-index: 5; position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
   #pasek { z-index: 10; position: absolute; left: 0; right: 0; bottom: 0; display: flex; gap: 10px; padding: 10px 10px calc(10px + env(safe-area-inset-bottom)); }
   #pasek button { flex: 1; padding: 18px 6px; font-size: 18px; border: 0; border-radius: 14px; color: #fff; background: rgba(30, 60, 45, 0.88); }
@@ -35,6 +67,10 @@
   #wstecz { z-index: 10; position: absolute; left: 10px; top: 10px; padding: 12px 18px; font-size: 18px; border: 0; border-radius: 12px; color: #fff; background: rgba(30, 60, 45, 0.88); }
   #komunikat, #pozycja { z-index: 10; position: absolute; left: 50%; transform: translateX(-50%); padding: 8px 14px; border-radius: 10px; color: #fff;
     background: rgba(0, 0, 0, 0.65); font-size: 16px; text-align: center; max-width: 80%; pointer-events: none; }
+  /* Opis miejsca po stuknięciu w podpis (#37). */
+  #opis { z-index: 13; position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(96px + env(safe-area-inset-bottom)); box-sizing: border-box; width: min(520px, calc(100% - 20px)); max-height: 50%; overflow: auto;
+    padding: 14px 16px; border-radius: 14px; color: #fff; background: rgba(16, 26, 21, 0.95); font-size: 16px; line-height: 1.4; } #opis[hidden] { display: none; } #opis b { font-size: 18px; } #opis p { margin: 6px 0 0; }
+  #opisX { float: right; width: 44px; height: 44px; margin: -8px -8px 0 8px; border: 0; border-radius: 10px; color: #fff; background: rgba(255, 255, 255, 0.14); font-size: 18px; }
   /* Sterowanie ruchem (2026-12-09): plywajacy joystick po lewej, przyciski wyzej/nizej po prawej. Dyskretne, polprzezroczyste. */
   /* 2026-12-09: plywajace kolko mylilo ("plywa pod palcem i nie wiadomo o co chodzi") - teraz stale kolko w lewym dolnym rogu. */
   #joy { z-index: 6; position: absolute; left: 14px; bottom: calc(96px + env(safe-area-inset-bottom)); width: 130px; height: 130px;
@@ -46,15 +82,27 @@
   /* Panel kolorów (#3, 2026-12-16) */
   #bKolory { z-index: 11; position: absolute; right: 10px; top: 10px; padding: 12px 18px; font-size: 18px; border: 0; border-radius: 12px; color: #fff; background: rgba(30, 60, 45, 0.88); }
   #bKolory.wl { background: #3a8d5e; }
-  #kolory { z-index: 11; position: absolute; right: 10px; top: 64px; width: min(340px, calc(100vw - 20px)); box-sizing: border-box; padding: 14px;
+  #kolory { z-index: 11; position: absolute; right: 134px; top: 10px; width: 116px; box-sizing: border-box; padding: 6px;
     border-radius: 14px; color: #fff; background: rgba(20, 32, 26, 0.94); font-size: 16px; touch-action: auto; }
   #kolory[hidden], #kolory [hidden] { display: none !important; }
-  #tryby { display: flex; gap: 6px; }
+  #tryby { display: flex; flex-direction: column; gap: 6px; }
+  #legZalewu { padding: 0 4px 2px; font-size: 14px; line-height: 1.6; color: #fff; } #legZalewu[hidden] { display: none; } #legZalewu i { display: inline-block; width: 14px; height: 14px; margin-right: 7px; border-radius: 4px; vertical-align: -2px; }
+  #legSlonca { margin: 8px 4px 2px; font-size: 14px; line-height: 1.6; } #legSlonca i { display: inline-block; width: 14px; height: 14px; margin-right: 7px; border-radius: 4px; vertical-align: -2px; }
   #kolory button { flex: 1; padding: 12px 4px; font-size: 16px; border: 0; border-radius: 10px; color: #fff; background: #33423a; }
   #kolory button.wl { background: #3a8d5e; }
-  #zakres { margin-top: 14px; }
-  #zakresOpis { display: flex; justify-content: space-between; }
-  #suwak { position: relative; height: 44px; }
+  #zakres { z-index: 11; position: absolute; right: 10px; top: 226px; width: 92px; box-sizing: border-box; padding: 8px; border-radius: 14px; color: #fff; background: rgba(20, 32, 26, 0.88); font-size: 15px; text-align: center; --dl: calc(100vh - 226px - var(--dol) - 106px); }
+  /* Obiektyw (#18, 2026-12-27): ten sam pionowy suwak; miejsce obok innych otwartych paneli wybiera miejsceObiektywu(). */
+  #obiektyw { z-index: 11; position: absolute; right: 10px; top: 226px; width: 84px; box-sizing: border-box; padding: 8px; border-radius: 14px; color: #fff; background: rgba(20, 32, 26, 0.88); font-size: 14px; text-align: center; --dl: min(420px, calc(100vh - 226px - var(--dol) - 128px)); }
+  #obiektyw[hidden] { display: none; }
+  #oMm { font-size: 20px; font-weight: bold; white-space: nowrap; }
+  #oTor { position: relative; height: var(--dl); }
+  #oSuwak { position: absolute; left: calc(50% - 22px); top: var(--dl); width: var(--dl); height: 44px; margin: 0; transform-origin: 0 0; transform: rotate(-90deg); touch-action: none; accent-color: #3a8d5e; }
+  #oAuto { width: 100%; margin-top: 4px; padding: 9px 2px; font-size: 14px; border: 0; border-radius: 10px; color: #fff; background: #33423a; } #oAuto.wl { background: #3a8d5e; }
+  body.czas #zakres { right: 144px; }
+  #zakres[hidden] { display: none; }
+
+  #suwak { position: relative; height: var(--dl); }
+  #suwakPion { position: absolute; left: calc(50% - 22px); top: var(--dl); width: var(--dl); height: 44px; transform-origin: 0 0; transform: rotate(-90deg); }
   #suwakTlo { position: absolute; left: 14px; right: 14px; top: 17px; height: 10px; border-radius: 5px; }
   /* Dwa suwaki jeden na drugim: dotyk łapią tylko uchwyty, tor jest przezroczysty. */
   #suwak input { position: absolute; left: 0; top: 0; width: 100%; height: 44px; margin: 0; background: none; pointer-events: none; -webkit-appearance: none; appearance: none; touch-action: none; }
@@ -62,14 +110,49 @@
   #suwak input::-webkit-slider-thumb { -webkit-appearance: none; pointer-events: auto; width: 28px; height: 28px; margin-top: 8px; border: 2px solid #14201a; border-radius: 50%; background: #fff; }
   #suwak input::-moz-range-track { background: none; }
   #suwak input::-moz-range-thumb { pointer-events: auto; width: 24px; height: 24px; border: 2px solid #14201a; border-radius: 50%; background: #fff; }
-  #kolory #bDopasuj { width: 100%; margin-top: 6px; }
-  #komunikat { top: 12px; display: none; }
+  /* Obiekty na gruncie (#9, 2026-12-22): rośliny, budynki i reszta jako druga chmura na mapce terenu. */
+  #bObiekty { z-index: 11; position: absolute; left: 10px; top: 64px; padding: 12px 18px; font-size: 18px; border: 0; border-radius: 12px; color: #fff; background: rgba(30, 60, 45, 0.88); transition: opacity 0.25s; }
+  #bObiekty.wl { background: #3a8d5e; }
+  /* Symbole widać zawsze, "Obiekty" pokazuje i chowa opisy (#14, 2026-12-27). */
+  #obiekty { z-index: 11; position: absolute; left: 10px; top: 118px; box-sizing: border-box; padding: 5px; display: flex; flex-direction: column; gap: 5px; border-radius: 14px; background: rgba(20, 32, 26, 0.8); touch-action: auto; }
+  #bObiekty[hidden] + #obiekty { display: none; }
+  #obiekty svg { flex: 0 0 26px; width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  #obiekty:not(.opisy) span { display: none; } #obiekty:not(.opisy) #legZalewu { font-size: 11px; padding: 0; white-space: nowrap; } #obiekty:not(.opisy) #legZalewu i { width: 10px; height: 10px; margin-right: 4px; vertical-align: -1px; }
+  #bObiekty[hidden] { display: none; }
+  #obiekty button { display: flex; align-items: center; gap: 9px; padding: 8px 9px; font-size: 16px; border: 0; border-radius: 10px; color: #fff; background: #33423a; } #obiekty button[hidden] { display: none; }
+  @media (max-width: 500px) { #obiekty button { gap: 5px; padding: 8px 5px; font-size: 13px; } #obiekty:not(.opisy) button { padding: 8px 9px; } #obiekty.opisy svg { flex-basis: 22px; width: 22px; height: 22px; } }      /* z opisami ma się zmieścić obok panelu Kolory */
+  #obiekty button.wl { background: #3a8d5e; }
+  body.ukryte #bObiekty:not(.wl) { opacity: 0; pointer-events: none; }
+  #zakres #bDopasuj { width: 100%; margin-top: 4px; padding: 9px 2px; font-size: 14px; border: 0; border-radius: 10px; color: #fff; background: #33423a; }
+  #komunikat { top: 12px; display: none; z-index: 12; }
+  /* Telefon w pionie (#36): u góry zasłaniał przyciski, więc stoi nad kółkiem "idź". */
+  @media (max-width: 560px) { body:not(.pc) #komunikat, body.kafle:not(.pc) #komunikat { top: auto; bottom: calc(240px + env(safe-area-inset-bottom)); width: max-content; box-sizing: border-box; } }
   /* #4 (2026-12-16): współrzędne na środku za bardzo rzucały się w oczy - teraz małe, bez tła, w rogu pod kółkiem. */
   #pozycja { left: 14px; bottom: calc(8px + env(safe-area-inset-bottom)); transform: none; padding: 0; background: none; font-size: 11px; text-align: left;
     color: rgba(255, 255, 255, 0.75); text-shadow: 0 0 3px #000, 0 0 3px #000; display: none; opacity: 0; }
   #pasek, #wstecz, #bKolory, #pozycja { transition: opacity 0.25s; }
   body.ukryte #pasek, body.ukryte #wstecz, body.ukryte #bKolory:not(.wl) { opacity: 0; pointer-events: none; }
   body.ukryte #pasek button { pointer-events: none; }
+  /* Kolumna elementów nie wchodzi na kółko "idź" ani na dolne przyciski; na małym ekranie przewija się palcem. */
+  #obiekty { max-height: calc(100vh - 118px - 240px); overflow-y: auto; touch-action: pan-y; } body.pc #obiekty { max-height: calc(100vh - 118px - 84px); }
+  #obiekty button, #obiekty div { flex: 0 0 auto; }
+  /* Telefon trzymany poziomo: za nisko na panel pod przyciskami, więc panele stają obok nich. */
+  #obiekty { scrollbar-width: none; } #obiekty::-webkit-scrollbar { display: none; }      /* bez szarego paska obok ikon (#43) */
+  @media (max-height: 560px) {
+    :root, body.pc { --dol: 88px; }
+    /* #43 (2026-12-27): ikony przy samej lewej krawędzi, dopiero za nimi przyciski i kółko "idź"; --kol = prawy brzeg kolumny ikon. */
+    #obiekty, body.pc #obiekty { left: 6px; top: 10px; max-height: calc(100vh - 16px); gap: 3px; padding: 4px; }
+    #obiekty button { padding: 3px 8px; } #obiekty svg, #obiekty.opisy svg { flex-basis: 22px; width: 22px; height: 22px; }      /* 9 przycisków ma się zmieścić bez przewijania (#20) */
+    #bKolory, #bNiebo, #bStan, #bObiektyw, #bSatelita { padding: 8px 14px; font-size: 16px; } #bNiebo { top: 52px; } #bStan { top: 94px; } #bObiektyw { top: 136px; } #bSatelita, #bZaznacz:not([hidden]) ~ #bSatelita { top: 116px; left: var(--kol, 10px); }
+    #pasek { left: calc(var(--kol, 10px) - 10px); } #pozycja { left: var(--kol, 14px); }      /* ikony na całą wysokość: 10 mieści się na ekranie telefonu bez przewijania */
+    #wstecz, #bObiekty { left: var(--kol, 10px); } #joy { left: calc(var(--kol, 10px) + 4px); } #bZaznacz { left: calc(var(--kol, 10px) + 120px); }
+    body:not(.pc) #wys { bottom: calc(86px + env(safe-area-inset-bottom)); gap: 6px; } body:not(.pc) #wys button, body:not(.pc) #wys svg { width: 48px; height: 48px; }      /* nie pod Obiektywem (#36) */
+    body:not(.pc) #komunikat { left: calc(var(--kol, 10px) + 320px); max-width: 350px; }      /* między kolumną elementów a panelem czasu */
+    #obiektyw { right: 134px; top: 10px; --dl: calc(100vh - 10px - var(--dol) - 128px); }
+    #panelNieba { right: 134px; top: 10px; gap: 4px; } #nOsie { min-height: 60px; } #nOpis { display: none; }
+    body.czas #kolory { right: 268px; }
+    #zakres { right: 258px; top: 10px; --dl: calc(100vh - 10px - var(--dol) - 106px); } body.czas #zakres { right: 392px; }
+  }
   body.ukryte #pozycja { opacity: 1; }   /* gdy widać pasek, współrzędne byłyby pod nim */
 </style></head><body>
 <script src="potree/libs/jquery/jquery-3.1.1.min.js"></script>
@@ -81,21 +164,62 @@
 <script src="potree/libs/i18next/i18next.js"></script>
 <script src="potree/build/potree/potree.js"></script>
 <script src="potree/libs/plasio/js/laslaz.js"></script>
+<script src="niebo/astronomy.js"></script>
+<script src="niebo/niebo_dane.js"></script>
+<script src="niebo/niebo.js"></script>
+<script src="widnokrag.js"></script>
+<script src="naslonecznienie.js"></script>
+<script src="woda.js"></script>
+<script src="tasma.js"></script>
+<canvas id="niebo" hidden></canvas>
 <div class="potree_container" style="position:absolute;width:100%;height:100%;left:0;top:0">
   <div id="potree_render_area"></div>
 </div>
+<canvas id="siatka" hidden></canvas>
+<canvas id="nazwy" hidden></canvas>
 <svg id="nakladka"></svg>
 <button id="wstecz">&lt; Lista</button>
 <button id="bKolory">Kolory</button>
-<div id="kolory" hidden>
-  <div id="tryby"><button data-tryb="plik">Z pliku</button><button data-tryb="szare">Szarości</button><button data-tryb="wysokosc">Wysokość</button></div>
-  <div id="zakres">
-    <div id="zakresOpis"><span id="zOd"></span><span id="zDo"></span></div>
-    <div id="suwak"><div id="suwakTlo"></div><input type="range" id="sOd" aria-label="Najniższa wysokość"><input type="range" id="sDo" aria-label="Najwyższa wysokość"></div>
-    <button id="bDopasuj">Dopasuj do widoku</button>
-  </div>
+<button id="bNiebo">Niebo</button>
+<button id="bStan">Stań tutaj</button>
+<button id="bZaznacz" hidden>Zaznacz</button>
+<div id="zaznLap" hidden></div><canvas id="zaznaczenia"></canvas>
+<button id="bObiektyw">Obiektyw</button>
+<button id="bSatelita">Satelita</button>
+<div id="obiektyw" hidden><div id="oMm"></div><div>400</div><div id="oTor"><input type="range" id="oSuwak" min="0" max="1000" step="1" aria-label="Ogniskowa obiektywu"></div><div>14</div><button id="oAuto">Auto</button></div>
+<div id="panelNieba" hidden>
+  <div id="nCzas"></div>
+  <input type="date" id="nData" aria-label="Data">
+  <div id="nOsie"><canvas id="nTasma" aria-label="Godzina"></canvas><input type="range" id="nSuwakTempa" min="0" max="1000" step="1" aria-label="Tempo filmu"></div>
+  <div class="rzad"><button id="nFilm">Film</button><button id="nTeraz">Teraz</button></div>
+  <div id="nTempo"></div>
+  <button id="nJasne" style="flex: 0 0 auto">Tylko jasne</button>
+  <div id="nOpis"></div>
 </div>
-<div id="komunikat"></div><div id="pozycja"></div>
+<button id="bObiekty" hidden>Obiekty</button>
+<div id="obiekty">
+  <button data-grupa="rosliny" hidden title="Rośliny"><svg viewBox="0 0 24 24"><path d="M12 2 6.5 9.5h3L5 16h6v5h2v-5h6l-4.5-6.5h3z" fill="currentColor" stroke="none"/></svg><span>Rośliny</span></button>
+  <button data-grupa="budynki" hidden title="Budynki"><svg viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5M5.5 10v10h13V10M10 20v-5.5h4V20"/></svg><span>Budynki</span></button>
+  <button data-grupa="inne" hidden title="Inne (linie energetyczne, słupy)"><svg viewBox="0 0 24 24"><path d="M9 21 12 3l3 18M5 8h14M6.5 12.5h11M10 15l4.5 6M14 15l-4.5 6M5 8v2M19 8v2"/></svg><span>Inne</span></button>
+  <button id="bKafle" hidden title="Kafle"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM4 9.3h16M4 14.7h16M9.3 4v16M14.7 4v16"/></svg><span>Kafle</span></button>
+  <button id="bNazwy" hidden title="Drogi, tory, nazwy i schroniska"><svg viewBox="0 0 24 24"><path d="M8.5 3 4 21M15.5 3 20 21"/><path d="M12 4v3M12 10.5v3.5M12 17.5V21"/></svg><span>Drogi i nazwy</span></button>
+  <button id="bSzlaki" hidden title="Szlaki piesze"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="1.5" fill="#fff" stroke="none"/><rect x="4" y="9.3" width="16" height="5.4" fill="#e1141e" stroke="none"/></svg><span>Szlaki</span></button>
+  <button id="bDawne" hidden title="Szlaki przedwojenne (ok. 1935)"><svg viewBox="0 0 24 24"><path d="M4 20C6 14 10 16 12 11S17 7 20 4" stroke="#d77bff" stroke-width="3" stroke-dasharray="4 3"/></svg><span>Dawne szlaki</span></button>
+  <button id="bPodziemia" hidden title="Chodniki dawnych kopalń i podziemnych kompleksów"><svg viewBox="0 0 24 24"><path d="M3 20V11a9 8 0 0 1 18 0v9M8 20v-8a4 4 0 0 1 8 0v8" stroke="#ff9a5c" stroke-width="2.4"/></svg><span>Podziemia</span></button>
+  <button id="bWoda" hidden title="Rzeki i jeziora"><svg viewBox="0 0 24 24"><path d="M2.5 7.5c2.4-2.5 4.7-2.5 6.3 0s4.8 2.5 6.4 0 4.2-2.5 6.3 0M2.5 12.5c2.4-2.5 4.7-2.5 6.3 0s4.8 2.5 6.4 0 4.2-2.5 6.3 0M2.5 17.5c2.4-2.5 4.7-2.5 6.3 0s4.8 2.5 6.4 0 4.2-2.5 6.3 0"/></svg><span>Woda</span></button>
+  <button id="bZalew" hidden title="Tereny zalewowe"><svg viewBox="0 0 24 24"><path d="M5 9.5 12 3.5l7 6M7 8.5V14M17 8.5V14"/><path d="M2.5 16c2.4-2 4.7-2 6.3 0s4.8 2 6.4 0 4.2-2 6.3 0M2.5 20.5c2.4-2 4.7-2 6.3 0s4.8 2 6.4 0 4.2-2 6.3 0"/></svg><span>Zalewowe</span></button>
+  <div id="legZalewu" title="Zalewane raz na tyle lat" hidden><span>zalewane raz na<br></span><i style="background:#6b0d9e"></i>10<span> lat</span><br><i style="background:#b840d9"></i>100<span> lat</span><br><i style="background:#edadfa"></i>500<span> lat</span></div></div>
+<div id="kolory" hidden>
+  <div id="tryby"><button data-tryb="plik">Z pliku</button><button data-tryb="szare">Szarości</button><button data-tryb="wysokosc">Wysokość</button><button data-tryb="slonce">Słońce</button></div>
+  <div id="legSlonca" hidden><i style="background:#ff9a20"></i>do Słońca<br><i style="background:#9e9e99"></i>płasko<br><i style="background:#3d61a8"></i>od Słońca</div>
+</div>
+<div id="zakres" hidden>
+  <div id="zDo"></div>
+  <div id="suwak"><div id="suwakPion"><div id="suwakTlo"></div><input type="range" id="sOd" aria-label="Najniższa wysokość"><input type="range" id="sDo" aria-label="Najwyższa wysokość"></div></div>
+  <div id="zOd"></div>
+  <button id="bDopasuj">Dopasuj</button>
+</div>
+<div id="opis" hidden><button id="opisX">x</button><b></b><p></p></div><div id="komunikat"></div><div id="pozycja"></div>
 <div id="joy"><svg viewBox="0 0 130 130" width="130" height="130"><circle cx="65" cy="65" r="55" fill="rgba(255,255,255,0.07)" stroke="rgba(255,255,255,0.4)" stroke-width="2"/>
     <g fill="none" stroke="rgba(255,255,255,0.6)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="58,26 65,19 72,26"/><polyline points="58,104 65,111 72,104"/><polyline points="26,58 19,65 26,72"/><polyline points="104,58 111,65 104,72"/></g><g id="joyGalka"><circle cx="65" cy="65" r="24" fill="rgba(255,255,255,0.3)" stroke="rgba(255,255,255,0.65)" stroke-width="2"/><text x="65" y="71" text-anchor="middle" font-size="17" font-family="sans-serif" font-weight="bold" fill="#fff">idź</text></g></svg></div>
 <div id="wys">
@@ -122,6 +246,7 @@
   // i wyżej/niżej - kamerę prowadzi mysz. ?baza= to testy ekranu telefonu, tam wszystko zostaje.
   const naPC = !window.Android && !par.get('baza');
   if (naPC) {
+    document.body.classList.add('pc');
     for (const id of ['bGdzie', 'bSledz', 'bKompas']) document.getElementById(id).style.display = 'none';
     if (!navigator.maxTouchPoints) for (const id of ['joy', 'wys']) document.getElementById(id).style.display = 'none';
     document.getElementById('bGora').style.flex = '0 0 180px';
@@ -139,7 +264,7 @@
   q('wstecz').onclick = () => { if (history.length > 1) history.back(); else if (window.Android) Android.zamknij(); };
 
   // ---------------------------------------------------------------- chowanie przycisków (#4, 2026-12-16)
-  // Prośba użytkownika: napisy zajmują dużo ekranu. Jak w galerii zdjęć: znikają przy ruchu mapą albo po chwili,
+  // napisy zajmują dużo ekranu. Jak w galerii zdjęć: znikają przy ruchu mapą albo po chwili,
   // pojedyncze stuknięcie w mapę pokazuje je i chowa. Otwarty panel kolorów zostaje, bo zakres ustawia się patrząc na mapę.
   const CZAS_PRZYCISKOW = 4000;
   let tPrzyciski = null;
@@ -152,7 +277,7 @@
       if (!localStorage.getItem('teren3d_podpowiedz')) { localStorage.setItem('teren3d_podpowiedz', '1'); komunikat('Stuknij mapę, aby pokazać przyciski'); }
     } catch (e) { /* bez zapamiętania */ }
   }
-  for (const id of ['pasek', 'bKolory', 'kolory']) q(id).addEventListener('click', () => pokazPrzyciski(true));   // używane - licz czas od nowa
+  for (const id of ['pasek', 'bKolory', 'kolory', 'bObiekty', 'obiekty', 'bNiebo', 'bStan', 'panelNieba', 'zakres', 'bObiektyw', 'obiektyw', 'bSatelita']) q(id).addEventListener('click', () => pokazPrzyciski(true));   // używane - licz czas od nowa
 
   // ---------------------------------------------------------------- Potree
   const viewer = new Potree.Viewer(q('potree_render_area'));
@@ -160,10 +285,17 @@
   // Telefon (2026-12-08): ok. 1,8 mln punktow, bez EDL i bez HQ splatow - dla plynnosci.
   viewer.setEDLEnabled(false); viewer.setFOV(60); viewer.setPointBudget(naPC ? 10000000 : 1800000);   // PC: budżet jak w podglad.html
   viewer.useHQ = false;
+  Potree.maxNodesLoading = +par.get('naraz') || 10;   // 2026-12-22 (#9): domyślne 4 za mało, gdy teren i obiekty czekają w jednej kolejce
   viewer.setControls(viewer.earthControls);   // myszka na komputerze; dotyk obsluguje nizej wlasny kod
   const view = () => viewer.scene.view;
   const kamera = () => viewer.scene.getActiveCamera();
 
+  // #10 (2026-12-26): niebo i widok z pierwszej osoby - stan; funkcje niżej
+  const niebo = { wl: false, teraz: true, t: new Date(), s: null, klucz: '', sl: false };
+  let stoi = null;          // {zoom, wroc, kafle} - kamera stoi na gruncie, null = zwykły widok mapy
+  let opisKlik = null;       // miejsce wciśnięcia myszy: kliknięcie w podpis, nie obrót (#37)
+  let wskazywanie = false;  // następne stuknięcie w mapę wskazuje miejsce
+  const klawisze = new Set();
   let granice = null;      // zakres danych: {minE, maxE, minN, maxN, minZ, maxZ}
   let chmura = null;
 
@@ -179,8 +311,12 @@
       chmura.material.pointSizeType = Potree.PointSizeType.ADAPTIVE;
       chmura.material.shape = Potree.PointShape.CIRCLE;   // 2026-12-08: kulki (koło), bez paraboloidy - telefon nie ma GL_EXT_frag_depth
       startKolorow(meta);
-      if (naPC) widokCalosci(); else viewer.setTopView();   // nie oba: setTopView kończy ruch w następnej klatce i nadpisuje
+      widokCalosci();   // także na telefonie (#36): setTopView patrzy na sześcian drzewa, a mapka była mała i z boku
+      // ?widok=E,N,Z,odległość,pochylenie w stopniach (#44, 2026-12-27): strona otwiera się od razu na pokazywanym miejscu
+      const w0 = (par.get('widok') || '').split(',').map(Number); if (w0.length === 5 && w0.every(isFinite)) ustawKamere(w0.slice(0, 3), w0[3], 0, -w0[4] * DEG);
       opisPozycji();
+      startObiektow();
+      startNazw(); startWody(); startSzlakow(); startDawnych(); startPodziemi();
       window.gotowe = true;
       pokazPrzyciski(true);
     } catch (err) {
@@ -190,7 +326,7 @@
     }
   }
 
-  // Start na PC: całe dane z góry, na całe okno. setTopView Potree dopasowuje widok do sześcianu drzewa ósemkowego,
+  // Start: całe dane z góry, na całe okno. setTopView Potree dopasowuje widok do sześcianu drzewa ósemkowego,
   // który bywa kilka razy większy od danych (Śnieżka: teren był mały i przesunięty, 2026-12-16).
   function widokCalosci() {
     const b = granice, pol = Math.tan(KAT.gora_pion * DEG / 2), asp = innerWidth / innerHeight;
@@ -199,7 +335,7 @@
   }
 
   // ---------------------------------------------------------------- kolory (#3, 2026-12-16)
-  // Prośba użytkownika: jak w Potree, ale dużo prościej - szarości / wysokość i suwak zakresu. Tryby:
+  // jak w Potree, ale dużo prościej - szarości / wysokość i suwak zakresu. Tryby:
   //   plik     kolory zapisane w punktach (zdjęcia lotnicze, starsze mapki z barwą na stałe)
   //   szare    sama jasność punktu; w mapkach z przygotuj_dane.py to cieniowanie terenu
   //   wysokosc paleta według wysokości, przyciemniana jasnością punktu (wzór w potree.js, color_type_rgb_height)
@@ -207,16 +343,20 @@
   const PALETA = [[0, 0x2e7d46], [0.25, 0x9ccb6b], [0.45, 0xf2e6a0], [0.65, 0xc99a5b], [0.82, 0x8f6a55], [1, 0xffffff]];
   const KLUCZ_KOLORU = 'teren3d_kolor_' + nazwa;
   let kolor = null;         // {tryb, od, do}
-  let maKolor = true;
+  let maKolor = true, dokladneNachylenie = false, kodyWTerenie = false, szlakiWTerenie = false;
+  // Drogi, woda i strefy zapisane w punktach terenu (#13): teren barwi się nimi z bliska, a linie z podpisy/ znikają.
+  const kodyBarw = (m, nazwa) => m.setDefine(nazwa, '#define ' + nazwa + '\n#define GESTOSC ' + devicePixelRatio.toFixed(2));
   function ustawKolor(zmiana) {
     Object.assign(kolor, zmiana);
     const m = chmura.material;
     m.elevationRange = [kolor.od, kolor.do];
-    m.transition = kolor.tryb === 'wysokosc' ? 1 : 0;
+    const sl = kolor.tryb === 'slonce';
+    m.transition = sl ? 2 : kolor.tryb === 'wysokosc' ? 1 : 0;
     // Punkty bez żadnego koloru mają jasność 0, więc mnożenie dałoby czerń - wtedy zwykła barwa wysokości Potree.
-    m.activeAttributeName = !maKolor ? 'elevation' : kolor.tryb === 'plik' ? 'rgba' : 'rgb_height';
+    m.activeAttributeName = sl ? 'rgb_height' : !maKolor ? 'elevation' : kolor.tryb === 'plik' ? 'rgba' : 'rgb_height';
     for (const b of document.querySelectorAll('#tryby button')) b.classList.toggle('wl', b.dataset.tryb === kolor.tryb);
-    q('zakres').hidden = kolor.tryb !== 'wysokosc';
+    pokazZakres(); q('legSlonca').hidden = !sl;
+    if (sl !== niebo.sl) { niebo.sl = sl; document.body.classList.toggle('slonce', sl); panelCzasu(); }
     q('sOd').value = kolor.od; q('sDo').value = kolor.do;
     q('zOd').textContent = Math.round(kolor.od) + ' m'; q('zDo').textContent = Math.round(kolor.do) + ' m';
     const proc = z => ((z - q('sOd').min) / (q('sOd').max - q('sOd').min) * 100);
@@ -228,7 +368,12 @@
   function startKolorow(meta) {
     maKolor = meta.attributes.some(a => a.name === 'rgb');
     // Wpis z przygotuj_dane.py: w punktach jest tylko cieniowanie, więc "Z pliku" wyglądałoby tak samo jak szarości.
-    const cien = !!(meta.teren3d && meta.teren3d.kolor === 'cieniowanie');
+    const rodzaj = meta.teren3d && meta.teren3d.kolor, cien = rodzaj === 'cieniowanie' || rodzaj === 'nachylenie';
+    // Nachylenie zapisane w punktach (nachylenie_do_mapki.py): widok "Słońce" tak samo szczegółowy jak szarości, bez liczenia w telefonie.
+    dokladneNachylenie = rodzaj === 'nachylenie';
+    if (dokladneNachylenie) chmura.material.setDefine('nachylenie_w_barwie', '#define nachylenie_w_barwie');
+    kodyWTerenie = !!(meta.teren3d && meta.teren3d.kody); if (kodyWTerenie) kodyBarw(chmura.material, 'kody_w_barwie');
+    szlakiWTerenie = kodyWTerenie && meta.teren3d.kody > 1; if (szlakiWTerenie) kodyBarw(chmura.material, 'szlaki_w_barwie');
     const Barwa = Potree.Gradients.SPECTRAL[0][1].constructor;   // THREE nie jest globalny w tej stronie
     chmura.material.gradient = PALETA.map(([t, c]) => [t, new Barwa(c)]);
     const a = Math.floor(granice.minZ), b = Math.max(Math.ceil(granice.maxZ), a + 2);
@@ -259,7 +404,8 @@
     z.sort((a, b) => a - b);
     return [z[Math.floor(z.length * 0.02)], z[Math.floor(z.length * 0.98)]];
   }
-  q('bKolory').onclick = () => { if (kolor) { q('kolory').hidden = !q('kolory').hidden; q('bKolory').classList.toggle('wl', !q('kolory').hidden); } };
+  function pokazZakres() { q('zakres').hidden = q('kolory').hidden || !kolor || kolor.tryb !== 'wysokosc'; }
+  q('bKolory').onclick = () => { if (kolor) { q('kolory').hidden = !q('kolory').hidden; q('bKolory').classList.toggle('wl', !q('kolory').hidden); pokazZakres(); } };
   for (const b of document.querySelectorAll('#tryby button')) b.onclick = () => ustawKolor({ tryb: b.dataset.tryb });
   q('sOd').oninput = () => ustawKolor({ od: Math.min(+q('sOd').value, kolor.do - 1) });
   q('sDo').oninput = () => ustawKolor({ do: Math.max(+q('sDo').value, kolor.od + 1) });
@@ -269,6 +415,143 @@
     const od = Math.max(Math.floor(r[0]), +q('sOd').min), gora = Math.min(Math.ceil(r[1]), +q('sDo').max);
     ustawKolor(gora > od ? { od, do: gora } : {});
   };
+
+  // ---------------------------------------------------------------- obiekty na gruncie (#9, 2026-12-22)
+  // na mapce terenu włączyć rośliny i budynki. To osobne mapki (pokrycie_region.py) w folderze
+  // pokrycie/CZĘŚĆ; pokrycie/spis.json mówi, które części są i gdzie leżą. Barwa rodzaju jest zapisana w punktach.
+  // Wysokość terenu, GPS i kamera dalej biorą tylko `chmura` (grunt), żeby kamera nie skakała po koronach drzew.
+  // 2026-12-22: wykorzystać więcej z 12 GB pamięci telefonu. Dwie osobne rzeczy:
+  //   zapas    punkty trzymane w RAM (także już nie widziane) - powrót w to samo miejsce nie wczytuje się od nowa,
+  //   budżet   punkty rysowane w klatce - tu granicą jest procesor graficzny, nie pamięć, więc liczba sama dobiera się do płynności.
+  const BUDZET_MIN = 1800000, BUDZET_MAX = 10000000, ZAPAS = naPC ? 80000000 : 40000000;   // 23 B/punkt, zmierzone 31 mln = 1,5 GB
+  const budzet = { wl: false, sufit: BUDZET_MAX, klatki: 0, t: 0 };
+  function ustawBudzet(sa) {
+    if (sa === budzet.wl) return;
+    Object.assign(budzet, { wl: sa, sufit: BUDZET_MAX, klatki: 0, t: performance.now() });
+    Potree.zapasPunktow = sa && par.get('zapas') !== '0' ? ZAPAS : 0;
+    if (!naPC) viewer.setPointBudget(sa ? 4000000 : BUDZET_MIN);
+  }
+  // Co 2 s: poniżej 28 kl./s mniej punktów i już nie więcej niż to (inaczej gęstość by falowała), powyżej 45 kl./s więcej.
+  function nowyBudzet(b, fps, stan) {
+    if (fps < 28) { stan.sufit = Math.max(stan.dno || BUDZET_MIN, b * 0.8); return stan.sufit; }
+    return fps > 45 ? Math.min(stan.sufit, b * 1.2) : b;
+  }
+  viewer.addEventListener('update', () => {
+    if (!budzet.wl || (naPC && !stoi)) return;
+    const t = performance.now(), dt = t - budzet.t; budzet.klatki++;
+    if (dt < 2000) return;
+    if (dt < 4000) viewer.setPointBudget(Math.round(nowyBudzet(viewer.getPointBudget(), budzet.klatki * 1000 / dt, budzet)));   // dłuższa przerwa = ekran był zgaszony
+    budzet.klatki = 0; budzet.t = t;
+  });
+  window.nowyBudzet = nowyBudzet;
+  // Odpoczynek (2026-12-26: komputer ma przestać szumieć). Potree rysowało miliony punktów 60 razy na sekundę także wtedy, gdy nikt
+  // nie ruszał mapą. Bez ruchu i wczytywania wystarczą 2 klatki na sekundę; mysz, klawisz, dotyk albo ruch kamery od razu budzą.
+  const odp = { ruch: 0, klatka: 0, kam: '', rysowane: 0 };
+  for (const n of ['pointerdown', 'pointermove', 'touchstart', 'touchmove', 'wheel', 'mousewheel', 'keydown', 'keyup', 'click', 'input', 'change', 'resize'])
+    addEventListener(n, () => { odp.ruch = performance.now(); }, { capture: true, passive: true });
+  viewer.pomin = () => {
+    const t = performance.now(), v = view(), kam = [v.position.x, v.position.y, v.position.z, v.yaw, v.pitch].map(x => x.toFixed(5)).join();
+    if (kam !== odp.kam) { odp.kam = kam; odp.ruch = t; }
+    const spokoj = t - odp.ruch;
+    const spi = spokoj > 15000 || (spokoj > 2500 && !Potree.numNodesLoading && !klawisze.size);
+    if (spi) { budzet.klatki = 0; budzet.t = t; if (t - odp.klatka < 500) return true; }      // rzadkie klatki to odpoczynek, nie brak płynności
+    odp.klatka = t; odp.rysowane++; return false;
+  };
+  window.odpoczynekStan = () => odp.rysowane;
+  // Wczytywanie na zapas (2026-12-22: szybsze rysowanie przy przesuwaniu kamery). Potree wczytuje tylko to, co w kadrze,
+  // więc po obrocie albo przesunięciu zaczynał od zera. Tu, gdy łącze do plików jest wolne, dochodzi otoczenie kamery we wszystkie
+  // strony, od największych na ekranie. Najwyżej 3/4 zapasu - reszta zostaje na miejsca już oglądane.
+  let tZapas = 0, doWczytania = [];
+  function naZapas() {
+    if (!Potree.zapasPunktow) return;
+    // Spis braków co pół sekundy (przegląd drzewa trwa), a samo wczytywanie w każdej klatce, gdy jest wolne miejsce w kolejce.
+    while (doWczytania.length && Potree.numNodesLoading < Potree.maxNodesLoading - 3) { const n = doWczytania.shift(); if (!n.loaded && !n.loading) n.load(); }
+    const t = performance.now();
+    if (t - tZapas < 500) return;
+    tZapas = t; doWczytania = [];
+    const p = view().position, pol = Math.tan(kamera().fov * DEG / 2), kopiec = new BinaryHeap(x => -x.w);
+    for (const c of viewer.scene.pointclouds) if (c.visible && c.pcoGeometry.root) kopiec.push({ n: c.pcoGeometry.root, M: c.matrixWorld.elements, w: 1e9 });
+    const zoom = stoi ? Math.max(stoi.zoom, 1) : 1, kier = kierunek(view().yaw, view().pitch), kosKadru = Math.cos(Math.atan(pol * Math.hypot(1, innerWidth / innerHeight)));
+    let suma = 0;
+    while (kopiec.size() && suma < Potree.zapasPunktow * 0.75 && doWczytania.length < 100) {
+      const { n, M } = kopiec.pop();
+      suma += n.numPoints || 0;
+      if (!n.loaded) { if (!n.loading) doWczytania.push(n); continue; }
+      Potree.lru.touch(n);
+      for (const d of n.getChildren()) {
+        const s = d.getBoundingSphere(), o = Math.hypot(s.center.x + M[12] - p.x, s.center.y + M[13] - p.y, s.center.z + M[14] - p.z);
+        // Z lornetką (#10): powiększenie liczy się tylko dla tego, co w kadrze, od razu na następne dwa ruchy kółka. Reszta otoczenia jak bez niej.
+        const wKadrze = zoom > 1 && ((s.center.x + M[12] - p.x) * kier[0] + (s.center.y + M[13] - p.y) * kier[1] + (s.center.z + M[14] - p.z) * kier[2]) > o * kosKadru - s.radius;
+        const w = o < s.radius ? 1e8 : s.radius * innerHeight / 2 / (pol * o) * (wKadrze ? 1.35 : 1 / zoom);
+        if (stoi && kawalekZaGora(d, M)) continue;
+        if (w > (stoi ? NAJMNIEJSZY : 15)) kopiec.push({ n: d, M, w });
+      }
+    }
+  }
+  viewer.addEventListener('update', naZapas);
+  const GRUPY = { rosliny: [3, 4, 5], budynki: [6, 12], inne: [0, 1] };   // inne = niezdefiniowane, głównie linie energetyczne; 12 = brakujące ściany
+  const KLUCZ_OBIEKTOW = 'teren3d_obiekty';
+  const obiekty = { rosliny: false, budynki: false, inne: false };
+  let czesciObiektow = [];        // [{nazwa, min, max, chmura}]
+  let klasyObiektow = {};
+  function ustawObiekty(zmiana) {
+    Object.assign(obiekty, zmiana);
+    const k = {};
+    for (const g in GRUPY) for (const nr of GRUPY[g]) k[nr] = { visible: obiekty[g], color: [1, 1, 1, 1], name: g };
+    klasyObiektow = k;
+    const sa = Object.values(obiekty).some(Boolean);
+    for (const c of czesciObiektow) {
+      if (c.chmura) c.chmura.visible = sa;
+      else if (sa && !c.trwa) wczytajObiekty(c);
+    }
+    ustawBudzet(sa);
+    Potree.naKlatke = sa && par.get('zapas') !== '0' ? 40 : 2;   // dwie chmury dzielą jeden budżet - bez tego grunt robi się rzadszy
+    for (const b of document.querySelectorAll('#obiekty [data-grupa]')) b.classList.toggle('wl', obiekty[b.dataset.grupa]);
+    try { localStorage.setItem(KLUCZ_OBIEKTOW, JSON.stringify(obiekty)); } catch (e) { /* bez zapamiętania */ }
+  }
+  async function wczytajObiekty(c) {
+    c.trwa = true;
+    try {
+      const o = (await Potree.loadPointCloud(baza + 'pokrycie/' + c.nazwa + '/metadata.json', c.nazwa)).pointcloud, m = o.material;
+      m.size = 1; m.pointSizeType = Potree.PointSizeType.FIXED; m.shape = Potree.PointShape.CIRCLE;
+      m.activeAttributeName = 'rgba';
+      m.setDefine('stala_wielkosc', '#define stala_wielkosc\n#define STALA_PX ' + (2.2 * devicePixelRatio).toFixed(1));
+      // Potree co klatkę daje wszystkim chmurom te same widoczne klasy. Mapka terenu nie ma klas (czyta się je jako 0),
+      // więc wyłączenie klasy 0 schowałoby grunt - dlatego ta chmura ma własny zestaw.
+      Object.defineProperty(m, 'classification', { get: () => klasyObiektow, set() {} });
+      o.visible = Object.values(obiekty).some(Boolean);
+      viewer.scene.addPointCloud(o);
+      c.chmura = o; if (stoi) wersjaZBliska(o, true, 'z_bliska');
+    } catch (e) { console.error('Obiekty ' + c.nazwa, e); komunikat('Nie można wczytać obiektów: ' + c.nazwa); }
+    c.trwa = false;
+  }
+  async function startObiektow() {
+    let spis;
+    try { const r = await fetch(baza + 'pokrycie/spis.json'); if (!r.ok) return; spis = await r.json(); } catch (e) { return; }   // brak = zwykła mapka
+    czesciObiektow = spis.filter(c => c.max[0] > granice.minE && c.min[0] < granice.maxE && c.max[1] > granice.minN && c.min[1] < granice.maxN);
+    if (!czesciObiektow.length) return;
+    q('bObiekty').hidden = false;
+    for (const b of document.querySelectorAll('#obiekty [data-grupa]')) b.hidden = false;      // bez danych pokrycia przyciski nic by nie robiły (#48)
+    let z = null;
+    try { z = JSON.parse(localStorage.getItem(KLUCZ_OBIEKTOW)); } catch (e) { /* uszkodzony zapis */ }
+    const kafle = wczytajKafle();
+    ustawObiekty(z ? { rosliny: !!z.rosliny, budynki: !!z.budynki, inne: !!z.inne } : {});
+    if (par.get('pokaz') !== 'kafle') return;
+    // Podgląd postępu (podglad_pokrycia.sh): od razu wszystko włączone i widok na pobrany teren.
+    ustawObiekty({ rosliny: true, budynki: true, inne: true });
+    panelObiektow(true);
+    await kafle; if (siatka.kafle) pokazKafle(true);
+    const r = i => [Math.min(...czesciObiektow.map(c => c.min[i])), Math.max(...czesciObiektow.map(c => c.max[i]))], [e0, e1] = r(0), [n0, n1] = r(1);
+    ustawKamere([(e0 + e1) / 2, (n0 + n1) / 2, granice.minZ + 500], 0.75 * Math.max(n1 - n0, (e1 - e0) * innerHeight / innerWidth) / Math.tan(KAT.gora_pion * DEG / 2), 0, -Math.PI / 2 + 0.0001);
+  }
+  // Kolumna elementów po lewej (#14): symbole zawsze; opisy na komputerze od razu, na telefonie po naciśnięciu "Obiekty".
+  function panelObiektow(w) { q('obiekty').classList.toggle('opisy', w); q('bObiekty').classList.toggle('wl', w); }
+  q('bObiekty').onclick = () => { const w = !q('obiekty').classList.contains('opisy'); panelObiektow(w); try { localStorage.setItem('teren3d_opisy', w ? '1' : '0'); } catch (e) { /* bez zapamiętania */ } };
+  { let w = null; try { w = localStorage.getItem('teren3d_opisy'); } catch (e) { /* bez zapamiętania */ } panelObiektow(w ? w === '1' : naPC); }
+  for (const b of document.querySelectorAll('#obiekty [data-grupa]')) b.onclick = () => ustawObiekty({ [b.dataset.grupa]: !obiekty[b.dataset.grupa] });
+  new ResizeObserver(() => { const w = q('obiekty').offsetWidth; document.documentElement.style.setProperty('--kol', (w ? w + 14 : 10) + 'px'); }).observe(q('obiekty'));      // #43
+  window.zPokrycia = zPokrycia; window.stoiStan = () => stoi && { obiekt: !!stoi.obiekt, grunt: zTerenu(view().position.x, view().position.y), z: view().position.z };
+  window.obiektyStan = () => ({ ...obiekty, czesci: czesciObiektow.map(c => ({ nazwa: c.nazwa, wczytana: !!c.chmura, punkty: c.chmura ? c.chmura.numVisiblePoints : 0 })) });
 
   // ---------------------------------------------------------------- pomocnicze: kamera
   // Kierunek patrzenia z yaw/pitch (jak View.direction w Potree): yaw 0 = polnoc (+Y), pitch -90 st = prosto w dol.
@@ -280,13 +563,27 @@
     const v = view(), poz = v.position, d = kierunek(v.yaw, v.pitch);
     try {
       const r = viewer.renderer.domElement;
-      const I = Potree.Utils.getMousePointCloudIntersection({ x: r.clientWidth / 2, y: r.clientHeight / 2 }, kamera(), viewer, viewer.scene.pointclouds);
+      const I = Potree.Utils.getMousePointCloudIntersection({ x: r.clientWidth / 2, y: r.clientHeight / 2 }, kamera(), viewer, [chmura]);
       if (I) return [I.location.x, I.location.y, I.location.z];
     } catch (e) { /* zapas ponizej */ }
     const zr = granice ? (granice.minZ + granice.maxZ) / 2 : 0;
     const t = d[2] < -0.01 ? (zr - poz.z) / d[2] : Math.max(view().radius, 100);
     return [poz.x + d[0] * t, poz.y + d[1] * t, poz.z + d[2] * t];
   }
+
+  // Zdjęcie satelitarne tego samego miejsca w mapach Google (#27, 2026-12-27): środek widoku, a po "Stań tutaj" miejsce, w którym stoimy.
+  // Do Google idzie tylko wskazane miejsce i tylko po naciśnięciu przycisku.
+  function adresSatelity() {
+    const p = view().position; let P = stoi ? [p.x, p.y, p.z] : punktSrodka();
+    // Patrząc w niebo albo za krawędź mapki nie ma punktu na środku: wtedy miejsce pod kamerą.
+    if (granice && !(P[0] >= granice.minE && P[0] <= granice.maxE && P[1] >= granice.minN && P[1] <= granice.maxN)) P = [p.x, p.y, p.z];
+    const [lon, lat] = proj4('EPSG:2180', 'EPSG:4326', [P[0], P[1]]), d = Math.max(50, Math.hypot(P[0] - p.x, P[1] - p.y, P[2] - p.z));
+    const mNaPx = 2 * d * Math.tan(kamera().fov * DEG / 2) / innerHeight, zoom = stoi ? 19 : Math.max(9, Math.min(20, Math.round(Math.log2(156543 * Math.cos(lat * DEG) / mNaPx))));
+    return `https://www.google.com/maps/@?api=1&map_action=map&center=${lat.toFixed(6)}%2C${lon.toFixed(6)}&zoom=${zoom}&basemap=satellite`;
+  }
+  window.adresSatelity = adresSatelity;
+  q('bSatelita').hidden = !!window.Android && !window.Android.otworzMape;      // starsza aplikacja nie umie otworzyć map
+  q('bSatelita').onclick = () => { if (!chmura) return; const a = adresSatelity(); if (window.Android) window.Android.otworzMape(a); else window.open(a, '_blank', 'noopener'); };
 
   // Ustawia kamere tak, by patrzyla na punkt P z odleglosci dist.
   function ustawKamere(P, dist, yaw, pitch) {
@@ -297,14 +594,14 @@
   }
 
   // ---------------------------------------------------------------- kamera nad terenem (2026-12-09)
-  // Prośba użytkownika: kamera nie może zejść pod teren, najlepiej nie niżej niż 1 m nad nim.
+  // kamera nie może zejść pod teren, najlepiej nie niżej niż 1 m nad nim.
   // Wysokość terenu pod kamerą liczona wprost z punktów wczytanych węzłów chmury (2026-12-09). Pierwsza wersja
   // (pick Potree z kamery patrzącej w dół) widziała tylko węzły widoczne z głównej kamery - pod kamerą zwykle
   // tylko najrzadsze poziomy (odstęp ok. 50 m) i kamera wchodziła pod zbocze. Bierzemy najgłębszy (najgęstszy)
   // poziom, który ma punkty w promieniu 1,5 x odstęp poziomu: gdy ten promień <= 6 m - najwyższy z nich (bezpiecznie),
   // na rzadszych poziomach - najbliższy w poziomie (przegląd 2026-12-09: najwyższy w promieniu 80 m zawyżał o 39 m,
   // a podnoszenie kamery działa tylko w górę, więc zostawała za wysoko).
-  const NAD_TERENEM = 2.0;   // [m] 2026-12-09: użytkownik zmienił 1 m -> 2 m
+  const NAD_TERENEM = 2.0;   // [m] 2026-12-09: wcześniej 1 m
   let pamiecZ = null;
   function zTerenu(x, y) {
     if (!chmura || !chmura.pcoGeometry || !chmura.pcoGeometry.root) return null;
@@ -339,6 +636,36 @@
     if (wynik != null) pamiecZ = { x, y, z: wynik, t: performance.now() };
     return wynik;
   }
+  // "Stań tutaj" na dachu, drzewie, słupie (#19, 2026-12-27): najwyższy punkt włączonych obiektów w promieniu R, nie wyżej niż zmax. null = nic tu nie ma.
+  let pamiecP = null;
+  function zPokrycia(x, y, zmax, R = 1.5) {
+    if (pamiecP && pamiecP.R === R && Math.hypot(x - pamiecP.x, y - pamiecP.y) < 0.3 && Math.abs(zmax - pamiecP.zmax) < 0.3 && performance.now() - pamiecP.t < 400) return pamiecP.z;
+    let wynik = null;
+    for (const c of czesciObiektow) {
+      if (!c.chmura || !c.chmura.visible) continue;
+      const M = c.chmura.matrixWorld.elements, lx = x - M[12], ly = y - M[13], lz = zmax - M[14], kol = [c.chmura.pcoGeometry.root];
+      while (kol.length) {
+        const n = kol.pop(), b = n.boundingBox;
+        if (lx < b.min.x - R || lx > b.max.x + R || ly < b.min.y - R || ly > b.max.y + R || b.min.z > lz) continue;
+        const A = n.loaded && n.geometry && n.geometry.attributes; if (!A || !A.position) continue;
+        const a = A.position.array, kl = A.classification && A.classification.array;
+        for (let i = 0, k = 0; k < a.length; i++, k += 3) {
+          const dx = a[k] + b.min.x - lx, dy = a[k + 1] + b.min.y - ly, h = a[k + 2] + b.min.z;
+          if (dx * dx + dy * dy > R * R || h > lz || wynik != null && h + M[14] <= wynik) continue;
+          const g = kl && klasyObiektow[kl[i]]; if (kl && !(g && g.visible)) continue;      // wyłączone grupy nie istnieją także pod stopami
+          wynik = h + M[14];
+        }
+        for (const d of Object.values(n.children || {})) if (d) kol.push(d);
+      }
+    }
+    pamiecP = { x, y, zmax, R, z: wynik, t: performance.now() };
+    return wynik;
+  }
+  // Po czym się stoi: grunt, a po wejściu na obiekt - jego wierzch, o ile nie trzeba by wskoczyć wyżej niż na 1,2 m (korony obok to nie schody).
+  function podloga(x, y, stopa) {
+    const zt = zTerenu(x, y); if (!stoi || !stoi.obiekt) return zt;
+    const zp = zPokrycia(x, y, stopa + 1.2); return zp == null || zt != null && zp < zt ? zt : zp;
+  }
   // Podnosi kamerę, gdy jest niżej niż NAD_TERENEM nad terenem; patrzy dalej na ten sam punkt P (gdy podany).
   function nadTerenem(P) {
     const v = view(), poz = v.position;
@@ -358,7 +685,7 @@
   // dalej niż 70% głębokości, na której dolna krawędź ekranu trafia w płaski teren, i niż połowa odległości do
   // punktu na środku - inaczej dół ekranu robił się czarny (przegląd 2026-12-09: było 2 x wysokość, 17-34% ekranu).
   //
-  // Kąt widzenia zależny od wysokości nad terenem (2026-12-09, prośba: przy gruncie nie "dziurka od klucza",
+  // Kąt widzenia zależny od wysokości nad terenem (2026-12-09: przy gruncie nie "dziurka od klucza",
   // z góry nie "rybie oko"). Telefon trzymany pionowo przy stałym kącie pionowym 60 st. widział w poziomie tylko
   // ok. 32 st. Teraz: przy gruncie (do ok. 10 m) ok. 70 st. w poziomie (w pionie max 90), wysoko (od ok. 500 m)
   // 40 st. w pionie; pomiędzy płynnie (logarytm wysokości).
@@ -373,15 +700,48 @@
     return pionGrunt + (KAT.gora_pion - pionGrunt) * u;
   }
   window.katWidzenia = katWidzenia;
+  // Obiektyw (#18, 2026-12-27: zmieniać "ogniskową obiektywu"). Ogniskowa jak w aparacie pełnoklatkowym (klatka 24 mm wysokości),
+  // kamera zostaje w miejscu. mm = 0: kąt dobiera się sam do wysokości, jak dotąd. W "Stań tutaj" suwak i kółko to jeden i ten sam zoom.
+  const KLATKA = 12, MM = [14, 400], ob = { mm: 0 };
+  const mmAuto = () => KLATKA / Math.tan(katWidzenia(nadTerenemTeraz, kamera().aspect || innerWidth / innerHeight) * DEG / 2);
+  const mmTeraz = () => KLATKA / Math.tan(viewer.getFOV() * DEG / 2);
+  function ustawObiektyw(mm) {
+    if (mm) mm = Math.min(Math.max(mm, MM[0]), MM[1]);
+    if (stoi) stoi.zoom = mm ? mm / mmAuto() : 1; else ob.mm = mm;
+    odp.ruch = performance.now(); if (!naPC) pokazPrzyciski(true);
+  }
+  // Panel staje na lewo od paneli, które już zajmują prawą stronę.
+  function miejsceObiektywu() {
+    const p = q('obiektyw'); p.style.right = ''; if (p.hidden) return;
+    for (let i = 0; i < 3; i++) for (const id of ['panelNieba', 'zakres', 'kolory']) {
+      if (q(id).hidden) continue; const a = p.getBoundingClientRect(), b = q(id).getBoundingClientRect();
+      if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) p.style.right = innerWidth - b.left + 10 + 'px';
+    }
+    if (q('obiekty').classList.contains('opisy') && p.getBoundingClientRect().left < q('obiekty').getBoundingClientRect().right) panelObiektow(false);      // mały ekran: nie starcza miejsca na wszystko
+  }
+  const pilnujPaneli = new MutationObserver(miejsceObiektywu); for (const id of ['panelNieba', 'zakres', 'kolory', 'obiektyw', 'legSlonca']) pilnujPaneli.observe(q(id), { attributes: true, attributeFilter: ['hidden'] });
+  addEventListener('resize', miejsceObiektywu);
+  q('bObiektyw').onclick = () => { const w = q('obiektyw').hidden; q('obiektyw').hidden = !w; q('bObiektyw').classList.toggle('wl', w); };
+  q('oSuwak').oninput = () => ustawObiektyw(MM[0] * Math.pow(MM[1] / MM[0], q('oSuwak').value / 1000));      // logarytm: od 14 do 28 mm tyle samo drogi, co od 200 do 400
+  q('oAuto').onclick = () => ustawObiektyw(0);
+  q('obiektyw').addEventListener('wheel', e => { e.preventDefault(); ustawObiektyw(mmTeraz() * Math.exp((e.wheelDeltaY ? e.wheelDeltaY / 120 : -Math.sign(e.deltaY)) * 0.05)); }, { passive: false });
+  viewer.addEventListener('update', () => {
+    if (q('obiektyw').hidden) return;
+    const mm = mmTeraz(), s = Math.round(1000 * Math.log(mm / MM[0]) / Math.log(MM[1] / MM[0])), t = Math.round(mm) + ' mm', a = stoi ? stoi.zoom === 1 : !ob.mm;
+    if (q('oMm').textContent !== t) q('oMm').textContent = t;
+    if (document.activeElement !== q('oSuwak') || Math.abs(q('oSuwak').value - s) > 8) q('oSuwak').value = s;
+    q('oAuto').classList.toggle('wl', a);
+  });
+  window.obiektywStan = () => ({ mm: mmTeraz(), auto: mmAuto(), fov: viewer.getFOV() });
   viewer.addEventListener('update_start', () => {
     if (!chmura) return;
     if (++licznikKamery % 10 === 1) nadTerenem(null);   // doczytane dokładniejsze dane: dopilnuj wysokości
     if (licznikKamery % 3 === 0) {   // co 3 klatki - przeszukanie węzłów kosztuje kilka ms na telefonie
-      const poz = view().position, zt = zTerenu(poz.x, poz.y);
+      const poz = view().position, zt = podloga(poz.x, poz.y, poz.z - NAD_TERENEM);
       nadTerenemTeraz = zt == null ? null : poz.z - zt;
     }
-    const c = kamera(), f = katWidzenia(nadTerenemTeraz, c.aspect || innerWidth / innerHeight);
-    if (Math.abs(f - viewer.getFOV()) > 0.2) viewer.setFOV(f);
+    const f = 2 * Math.atan(KLATKA / (!stoi && ob.mm || mmAuto() * (stoi ? stoi.zoom : 1))) / DEG;
+    if (Math.abs(f - viewer.getFOV()) > Math.min(0.2, f * 0.005)) viewer.setFOV(f);      // przy teleobiektywie 0,2 st. to już widoczny skok
   });
   viewer.addEventListener('update', () => {
     const c = kamera(), v = view();
@@ -395,14 +755,15 @@
     if (Math.abs(nowy - c.near) > 1e-3) { c.near = nowy; c.updateProjectionMatrix(); }
   });
 
-  let animacja = 0;
+  let animacja = 0, koniecAnimacji = 0;
+  const animacjaTrwa = () => performance.now() < koniecAnimacji;
   function lec(P, dist, yaw, pitch, ms = 1200) {
     cancelAnimationFrame(animacja);
     const v = view(), d0 = kierunek(v.yaw, v.pitch);
     const dist0 = Math.max(v.radius, 1);
     const P0 = [v.position.x + d0[0] * dist0, v.position.y + d0[1] * dist0, v.position.z + d0[2] * dist0];
     let dy = yaw - v.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));        // najkrotszy obrot
-    const y0 = v.yaw, p0 = v.pitch, t0 = performance.now();
+    const y0 = v.yaw, p0 = v.pitch, t0 = performance.now(); koniecAnimacji = t0 + ms + 100;
     const krok = t => {
       let k = Math.min(1, (t - t0) / ms); k = k * k * (3 - 2 * k);
       ustawKamere([P0[0] + (P[0] - P0[0]) * k, P0[1] + (P[1] - P0[1]) * k, P0[2] + (P[2] - P0[2]) * k],
@@ -413,7 +774,7 @@
   }
 
   // ---------------------------------------------------------------- dotyk: spacer po mapie (2026-12-09)
-  // Prośba użytkownika: "nie jest jasne wobec którego punktu następuje obracanie kamery, chcę mieć wrażenie
+  // "nie jest jasne wobec którego punktu następuje obracanie kamery, chcę mieć wrażenie
   // jakbym spacerował po mapie". Dlatego kamera nigdy nie obraca się wokół punktu na terenie, tylko wokół SIEBIE:
   //   1 palec: rozglądanie się z miejsca (poziomo yaw, pionowo pitch; obraz idzie za palcem jak panorama);
   //   2 palce, przesunięcie: przesuw równoległy do ekranu (jak kółko myszy w CAD; zmiana 2026-12-09);
@@ -424,6 +785,7 @@
   const kont = document.querySelector('.potree_container');
   const KAT_EKRANU = 90 * DEG;          // szerokość ekranu = ok. 90 st. (poziomy kąt widzenia przy gruncie ma ok. 70 st.)
   const PITCH_MIN = -89.99 * DEG, PITCH_MAX = 20 * DEG;   // 20 st. w górę: można spojrzeć na horyzont
+  const pitchMax = () => stoi || niebo.wl ? 89.9 * DEG : PITCH_MAX;   // #10: do patrzenia w niebo
   let g = null;   // stan gestu
   // Sledzenie dotykow po identifier (2026-12-09): jeden dotyk moze byc drazkiem (joystick), reszta to gesty ogladania.
   // Zdarzenia bez identifier (stare testy) to zawsze dotyki ogladania - nigdy nie startuja drazka.
@@ -438,7 +800,7 @@
     // nad = wysokość kamery nad terenem na początku gestu (null: nie znamy terenu - wtedy stałe z)
     g = { n: t.length, t, dist: Math.max(dist, 2), yaw: v.yaw, pitch: v.pitch, x: pos.x, y: pos.y, z: pos.z, nad: zt == null ? null : pos.z - zt };
   }
-  // Podwójne stuknięcie = płynny krok do przodu o KROK m (2026-12-09, prośba użytkownika: jak w Google Maps,
+  // Podwójne stuknięcie = płynny krok do przodu o KROK m (2026-12-09: jak w Google Maps,
   // "łatwo skakać do przodu"). Krok poziomo w kierunku patrzenia; wysokość nad terenem zostaje jak przed krokiem.
   // Stuknięcie = 1 palec, krótko (< 300 ms) i prawie bez ruchu (< 15 px); dwa takie w 350 ms i 60 px od siebie.
   const KROK = 1.0, KROK_MS = 400;
@@ -479,6 +841,8 @@
     g = null;
     if (joyKoniec) { stuk = null; ostatnieStukniecie = null; return; }   // puszczenie drazka to nie stuknięcie
     const teraz = performance.now();
+    if (wskazywanie && stuk && stuk.ruch < 15) { const s = stuk; stuk = null; stanWPunkcie(s.x, s.y); return; }
+    if (stuk && stuk.ruch < 15 && teraz - stuk.t < 300 && opisWPunkcie(stuk.x, stuk.y)) { stuk = ostatnieStukniecie = null; clearTimeout(tStuk); return; }
     if (stuk && stuk.ruch < 15 && teraz - stuk.t < 300) {
       if (ostatnieStukniecie && teraz - ostatnieStukniecie.t < 350 && Math.hypot(stuk.x - ostatnieStukniecie.x, stuk.y - ostatnieStukniecie.y) < 60) {
         clearTimeout(tStuk); ostatnieStukniecie = null; krokDoPrzodu();
@@ -504,8 +868,8 @@
       const dx = t[0][0] - g.t[0][0], dy = t[0][1] - g.t[0][1];
       if (!kompas) v.yaw = g.yaw + dx * rad;
       // Palec w dół = widok podnosi się ku horyzontowi (obraz idzie za palcem). 2026-12-09 próbowano odwrotnie -
-      // użytkownik: "to nie był trafiony pomysł", wrócono do tego kierunku.
-      v.pitch = Math.min(Math.max(g.pitch + dy * rad, PITCH_MIN), PITCH_MAX);
+      // wrócono do tego kierunku.
+      v.pitch = Math.min(Math.max(g.pitch + dy * rad, PITCH_MIN), pitchMax());
       v.radius = g.dist;
     } else if (g.n === 2) {
       const d0 = Math.hypot(g.t[0][0] - g.t[1][0], g.t[0][1] - g.t[1][1]) || 1;
@@ -514,8 +878,8 @@
       const a1 = Math.atan2(t[1][1] - t[0][1], t[1][0] - t[0][0]);
       let da = a1 - a0; da = Math.atan2(Math.sin(da), Math.cos(da));
       if (!kompas) v.yaw = g.yaw + da;   // skręt: obrót wokół własnej pozycji (z góry = obrót mapy wokół środka ekranu)
-      // Przesunięcie 2 palcami = przesuw równoległy do ekranu, jak wciśnięte kółko myszy w CAD (prośba użytkownika
-      // 2026-12-09; wcześniej było "chodzenie" po terenie): obraz jedzie za palcami, kamera przesuwa się w płaszczyźnie
+      // Przesunięcie 2 palcami = przesuw równoległy do ekranu, jak wciśnięte kółko myszy w CAD
+      // (2026-12-09; wcześniej było "chodzenie" po terenie): obraz jedzie za palcami, kamera przesuwa się w płaszczyźnie
       // ekranu (w bok i w górę/dół ekranu), kierunek patrzenia bez zmian. Metry na piksel z odległości do punktu na
       // środku ekranu, ale nie więcej niż max(10 x wysokość nad terenem, 20 m) - przy horyzoncie byłyby to kilometry.
       const fov = (viewer.getFOV ? viewer.getFOV() : 60) * DEG;
@@ -583,7 +947,11 @@
   function koniecJoy() { joy = null; q('joy').classList.remove('aktywny'); q('joyGalka').removeAttribute('transform'); }
   // Wychylenie [bok, przod] w -1..1: radialna martwa strefa z przeskalowaniem (bez skoku na jej brzegu), potem potega.
   function wychylenie() {
-    if (!joy) return [0, 0];
+    if (!joy) {
+      if (!stoi) return [0, 0];
+      const k = klawisze, x = (k.has('d') ? 1 : 0) - (k.has('a') ? 1 : 0), y = (k.has('w') ? 1 : 0) - (k.has('s') ? 1 : 0), l = Math.hypot(x, y) || 1;
+      return [x / l, y / l];
+    }
     const d = Math.hypot(joy.x, joy.y) / JOY.R;
     if (d <= JOY.MARTWA) return [0, 0];
     const m = Math.pow(Math.min((d - JOY.MARTWA) / (1 - JOY.MARTWA), 1), JOY.WYKLADNIK), l = Math.hypot(joy.x, joy.y);
@@ -607,17 +975,17 @@
     const teraz = performance.now(), dt = Math.min(Math.max((teraz - tSter) / 1000, 0), 0.1); tSter = teraz;
     if (!chmura || dt <= 0) return;
     const wys = (wysGora ? 1 : 0) - (wysDol ? 1 : 0);
-    if (!joy && !wys && !ster.vf && !ster.vr && !ster.vz) { ster.nad = null; return; }
+    if (!joy && !wys && !klawisze.size && !ster.vf && !ster.vr && !ster.vz) { ster.nad = null; return; }
     const v = view(), poz = v.position;
     // zadana wysokosc: pomiar na poczatku ruchu albo gdy inny gest ruszyl kamera (wtedy z != to, co sami ustawilismy)
     if (ster.nad == null || ostatnieZ == null || Math.abs(poz.z - ostatnieZ) > 0.3) {
-      const zt = zTerenu(poz.x, poz.y); ster.nad = zt == null ? null : Math.max(poz.z - zt, NAD_TERENEM);
+      const zt = podloga(poz.x, poz.y, poz.z - NAD_TERENEM); ster.nad = zt == null ? null : Math.max(poz.z - zt, NAD_TERENEM);
     } else if (ster.nad >= 150 && nadTerenemTeraz != null) ster.nad = nadTerenemTeraz;   // wysoko nie sledzimy terenu - zadana = rzeczywista
     const nad = ster.nad;
-    const vmax = predkoscMax(nad), k = 1 - Math.exp(-dt / JOY.CZAS), [sx, sf] = wychylenie();
+    const vmax = predkoscMax(nad) * (stoi && klawisze.has('shift') ? 5 : 1), k = 1 - Math.exp(-dt / JOY.CZAS), [sx, sf] = wychylenie();
     const vzCel = wys * Math.max(3, (nad == null ? 50 : nad) * 0.5);
     ster.vf += (sf * vmax - ster.vf) * k; ster.vr += (sx * vmax - ster.vr) * k; ster.vz += (vzCel - ster.vz) * k;
-    if (!joy && Math.abs(ster.vf) < 0.02 && Math.abs(ster.vr) < 0.02) ster.vf = ster.vr = 0;
+    if (!joy && !klawisze.size && Math.abs(ster.vf) < 0.02 && Math.abs(ster.vr) < 0.02) ster.vf = ster.vr = 0;
     if (!wys && Math.abs(ster.vz) < 0.02) ster.vz = 0;
     ster.vmax = vmax;
     const f = [-Math.sin(v.yaw), Math.cos(v.yaw)], r = [Math.cos(v.yaw), Math.sin(v.yaw)];
@@ -627,8 +995,9 @@
       ster.nad = Math.max(nad + ster.vz * dt, NAD_TERENEM);
       if (ster.nad < 150) {
         // jak w krokDoPrzodu: wysokosc nad terenem zostaje; wygladzenie 0,2 s tlumi szum terenu z punktow
-        const zt = zTerenu(x, y);
+        const zt = podloga(x, y, poz.z - ster.nad);
         if (zt != null) z = poz.z + (zt + ster.nad - poz.z) * (1 - Math.exp(-dt / 0.2));
+        if (stoi && stoi.obiekt && zt != null && Math.abs(zt - (zTerenu(x, y) || 0)) < 0.3 && z - zt < ster.nad + 0.3) stoi.obiekt = false;      // zszedł na grunt: dalej zwykły spacer, także pod drzewami
       }
     }
     poz.set(x, y, z);
@@ -698,7 +1067,7 @@
     for (let i = 0; i < 3; i++) {
       const s = rzut(poz.E, poz.N, z);
       if (!s || !s.przed || s.x < 0 || s.x > W || s.y < 0 || s.y > H) return;
-      const I = Potree.Utils.getMousePointCloudIntersection({ x: s.x, y: s.y }, kamera(), viewer, viewer.scene.pointclouds);
+      const I = Potree.Utils.getMousePointCloudIntersection({ x: s.x, y: s.y }, kamera(), viewer, [chmura]);
       if (!I) return;
       z = I.location.z;
     }
@@ -735,7 +1104,7 @@
 
 
   // ---------------------------------------------------------------- kompas (2026-12-09)
-  // Prośba użytkownika: "możesz zacząć używać magnetometru, aby zmieniać kierunek patrzenia".
+  // "możesz zacząć używać magnetometru, aby zmieniać kierunek patrzenia".
   // Telefon trzymany pionowo, patrzymy tylnym aparatem: kierunek patrzenia = oś -z urządzenia. Macierz obrotu W3C
   // (Z-X'-Y'') daje dla niej składowe świata: E = -(cos g sin a sin b + cos a sin g), N = cos a cos g sin b - sin a sin g.
   // Sprawdzenie: a=90, b=90, g=0 -> E=-1, N=0, czyli patrzymy na zachód (telefon obrócony o 90 st. przeciwnie do
@@ -812,6 +1181,517 @@
     const W = viewer.renderer.domElement.clientWidth, H = viewer.renderer.domElement.clientHeight;
     return { cx, cy, cz, przed: cz < 0, x: (px / pw * 0.5 + 0.5) * W, y: (-py / pw * 0.5 + 0.5) * H, w: pw };
   }
+  // ---------------------------------------------------------------- siatka kafli (#9, 2026-12-22)
+  // widzieć dokładnie, które kafle pokrycia są pobrane. pokrycie/kafle.json (pokrycie_region.py kafle):
+  // zielony obrys = widać na mapie, żółty = pobrany, czeka na złożenie mapki, czerwony = jeszcze nie pobrany.
+  const siatka = { kafle: null, rogi: new Map(), wl: false, nr: 0 };
+  async function wczytajKafle() {
+    try {
+      const r = await fetch(baza + 'pokrycie/kafle.json', { cache: 'no-store' }); if (!r.ok) return;
+      siatka.kafle = (await r.json()).map(([p, stan]) => ({ stan, rogi: p.map(([x, y]) => {
+        const k = Math.round(x / 5) + ',' + Math.round(y / 5);      // sąsiednie kafle mają wspólne narożniki
+        if (!siatka.rogi.has(k)) siatka.rogi.set(k, { x, y, z: null });
+        return siatka.rogi.get(k); }) }));
+      q('bKafle').hidden = false;
+      opisKafli();
+    } catch (e) { /* brak spisu = bez siatki */ }
+  }
+  function opisKafli() {
+    if (!siatka.wl) return;
+    const n = [0, 0, 0]; for (const k of siatka.kafle) n[k.stan]++;
+    komunikat(`Zielone: na mapie ${n[2]}. Żółte: pobrane, czekają ${n[1]}. Czerwone: brak ${n[0]}`, naPC ? 0 : 8000);
+  }
+  function pokazKafle(w) { siatka.wl = w; document.body.classList.toggle('kafle', w); q('siatka').hidden = !w; q('bKafle').classList.toggle('wl', w); if (w) opisKafli(); else q('komunikat').style.display = 'none'; }
+  q('bKafle').onclick = () => pokazKafle(!siatka.wl);
+  setInterval(() => { if (siatka.wl) wczytajKafle(); }, 60000);     // na komputerze spis odświeża się w czasie pobierania
+  viewer.addEventListener('update', () => {
+    if (!siatka.wl || !siatka.kafle || !granice) return;
+    const c = q('siatka'), W = innerWidth, H = innerHeight, g = c.getContext('2d');
+    if (c.width !== W || c.height !== H) { c.width = W; c.height = H; } else g.clearRect(0, 0, W, H);
+    const widoczne = new Set(), sciezki = [new Path2D(), new Path2D(), new Path2D()], sr = (granice.minZ + granice.maxZ) / 2;
+    siatka.nr++;
+    for (const k of siatka.kafle) {
+      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, ok = true;
+      for (const r of k.rogi) {
+        if (r.nr !== siatka.nr) { r.e = rzut(r.x, r.y, r.z == null ? sr : r.z); r.nr = siatka.nr; }
+        if (!r.e.przed) { ok = false; break; }
+        x0 = Math.min(x0, r.e.x); x1 = Math.max(x1, r.e.x); y0 = Math.min(y0, r.e.y); y1 = Math.max(y1, r.e.y);
+      }
+      if (!ok || x1 < 0 || y1 < 0 || x0 > W || y0 > H) continue;
+      const s = sciezki[k.stan];
+      k.rogi.forEach((r, i) => { widoczne.add(r); if (i) s.lineTo(r.e.x, r.e.y); else s.moveTo(r.e.x, r.e.y); }); s.closePath();
+    }
+    g.fillStyle = 'rgba(220,40,30,0.22)'; g.fill(sciezki[0]); g.fillStyle = 'rgba(255,205,40,0.25)'; g.fill(sciezki[1]);
+    g.lineWidth = 1; g.strokeStyle = 'rgba(235,70,55,0.7)'; g.stroke(sciezki[0]);
+    g.lineWidth = 1.5; g.strokeStyle = '#ffcd28'; g.stroke(sciezki[1]); g.strokeStyle = '#3cf07a'; g.stroke(sciezki[2]);
+    // Wysokość narożników z chmury terenu: po kilkanaście na klatkę, najdawniej liczone najpierw (z bliska dochodzą dokładniejsze punkty).
+    [...widoczne].sort((a, b) => (a.t || 0) - (b.t || 0)).slice(0, 12).forEach(r => { const z = zTerenu(r.x, r.y); if (z != null) r.z = z; r.t = siatka.nr; });
+  });
+
+  // ---------------------------------------------------------------- woda i tereny zalewowe (#11, 2026-12-27)
+  // Rzeki i potoki to chmury jak drogi, jeziora i strefy barwią teren (woda.js). Włączane osobno, żeby mapa nie zrobiła się zbyt kolorowa.
+  const woda = { wl: false, zalew: false, rzeki: [] };
+  const RZEKI = [['rzeki', 1e9, 2.2], ['potoki', 12000, 1.2]];
+  async function startWody() {
+    try { if (!kodyWTerenie && !await Woda.start(baza, naPC ? 40 : 12)) return; } catch (e) { console.error('Woda', e); return; }
+    q('bWoda').hidden = q('bZalew').hidden = q('bObiekty').hidden = false;
+    let z = {}; try { z = JSON.parse(localStorage.getItem('teren3d_woda')) || {}; } catch (e) { /* bez zapamiętania */ }
+    pokazWode(z.wl !== false, !!z.zalew);
+  }
+  async function pokazWode(wl, zalew) {
+    woda.wl = wl; woda.zalew = zalew; Potree.woda = [+wl, +zalew]; q('legZalewu').hidden = !zalew;
+    q('bWoda').classList.toggle('wl', wl); q('bZalew').classList.toggle('wl', zalew);
+    try { localStorage.setItem('teren3d_woda', JSON.stringify({ wl, zalew })); } catch (e) { /* bez zapamiętania */ }
+    for (const o of woda.rzeki) o.visible = wl;
+    if (wl && !woda.trwa) { woda.trwa = true; for (const w of RZEKI) await wczytajLinie(w, woda.rzeki, () => woda.wl); }
+  }
+  q('bWoda').onclick = () => pokazWode(!woda.wl, woda.zalew);
+  q('bZalew').onclick = () => pokazWode(woda.wl, !woda.zalew);
+  viewer.addEventListener('update', () => { if ((woda.wl || woda.zalew) && !kodyWTerenie && chmura && Woda.licz(chmura, 6)) odp.ruch = performance.now(); });
+  window.wodaStan = () => ({ wl: woda.wl, zalew: woda.zalew, rzeki: woda.rzeki.length });
+
+  // ---------------------------------------------------------------- szlaki piesze (#15, 2026-12-27)
+  // Jak drogi: z daleka linia (podpisy/szlaki), z bliska barwa terenu. Osobny przycisk, bo szlak zakrywa drogę, którą biegnie.
+  const szlaki = { wl: false, linie: [] };
+  async function startSzlakow() {
+    try { if (!(await fetch(baza + 'podpisy/szlaki/metadata.json')).ok) return; } catch (e) { return; }
+    q('bSzlaki').hidden = q('bObiekty').hidden = false;
+    let z = '1'; try { z = localStorage.getItem('teren3d_szlaki') || '1'; } catch (e) { /* bez zapamiętania */ }
+    pokazSzlaki(z === '1');
+  }
+  async function pokazSzlaki(w) {
+    szlaki.wl = w; Potree.szlaki = +w; q('bSzlaki').classList.toggle('wl', w);
+    try { localStorage.setItem('teren3d_szlaki', w ? '1' : '0'); } catch (e) { /* bez zapamiętania */ }
+    for (const o of szlaki.linie) o.visible = w;
+    if (w && !szlaki.trwa) { szlaki.trwa = true; for (const f of ['szlaki', 'szlaki_cz']) await wczytajLinie([f, 25000, 2.2], szlaki.linie, () => szlaki.wl); }
+  }
+  q('bSzlaki').onclick = () => pokazSzlaki(!szlaki.wl);
+
+  // Przedwojenne szlaki (#20, 2026-12-27) z mapy ok. 1935: fioletowe kreski, osobno od dzisiejszych; gęsta sieć, więc na początku wyłączone.
+  const dawne = { wl: false, linie: [] };
+  async function startDawnych() {
+    try { if (!(await fetch(baza + 'podpisy/dawne_szlaki/metadata.json')).ok) return; } catch (e) { return; }
+    q('bDawne').hidden = q('bObiekty').hidden = false;
+    let z = '0'; try { z = localStorage.getItem('teren3d_dawne') || '0'; } catch (e) { /* bez zapamiętania */ }
+    pokazDawne(z === '1');
+  }
+  async function pokazDawne(w) {
+    dawne.wl = w; q('bDawne').classList.toggle('wl', w);
+    try { localStorage.setItem('teren3d_dawne', w ? '1' : '0'); } catch (e) { /* bez zapamiętania */ }
+    for (const o of dawne.linie) o.visible = w;
+    if (w && !dawne.trwa) { dawne.trwa = true; await wczytajLinie(['dawne_szlaki', 40000, 2.2], dawne.linie, () => dawne.wl); }
+  }
+  q('bDawne').onclick = () => pokazDawne(!dawne.wl);
+
+  // Chodniki kopalń (#39, 2026-12-27): na poziomie wejścia do sztolni, widoczne przez grunt do 6 km; na początku wyłączone.
+  const podziemia = { wl: false, linie: [] };
+  async function startPodziemi() {
+    try { if (!(await fetch(baza + 'podpisy/podziemia/metadata.json')).ok) return; } catch (e) { return; }
+    q('bPodziemia').hidden = q('bObiekty').hidden = false;
+    let z = '0'; try { z = localStorage.getItem('teren3d_podziemia') || '0'; } catch (e) { /* bez zapamiętania */ }
+    pokazPodziemia(z === '1');
+  }
+  async function pokazPodziemia(w) {
+    podziemia.wl = w; q('bPodziemia').classList.toggle('wl', w);
+    try { localStorage.setItem('teren3d_podziemia', w ? '1' : '0'); } catch (e) { /* bez zapamiętania */ }
+    for (const o of podziemia.linie) o.visible = w;
+    if (w && !podziemia.trwa) { podziemia.trwa = true; await wczytajLinie(['podziemia', 6000, 2.4], podziemia.linie, () => podziemia.wl); }
+  }
+  q('bPodziemia').onclick = () => pokazPodziemia(!podziemia.wl);
+
+  // ---------------------------------------------------------------- drogi i nazwy miejscowości (#9, 2026-12-22)
+  // ciężko się zorientować, gdzie się jest. podpisy/ robi drogi_i_nazwy.py z OpenStreetMap: drogi to chmura leżąca
+  // na terenie, nazwy i numery dróg rysujemy tu. Najpierw ważniejsze; napis, który by zachodził na inny albo jest za górą, pomijamy.
+  const nazwy = { l: null, wl: false, H: null, drogi: [] };
+  // [folder, zasięg w m, najmniejsza grubość w px]: lokalne tylko z bliska, żeby z daleka mapa się nie zagęściła
+  const DROGI = [['drogi', 1e9, 2.5], ['kolej', 1e9, 2], ['stara_kolej', 40000, 1.7], ['powiatowe', 30000, 1.7], ['gminne', 10000, 1.2], ['lokalne', 6000, 1.2], ['lesne', 5000, 1.2]];
+  const ZASIEG = { s: [16000], o: [16000, 12000, 16000, 7000, 5000, 5000, 12000, 9000, 12000, 2500, 7000, 12000, 2500, 12000, 2500, 2500, 2500, 2500, 2500, 2500, 12000, 12000, 12000, 12000, 12000, 12000, 1200, 2500, 2500, 1200, 5000, 5000, 2500, 12000, 1500, 1500, 5000, 5000, 2000], m: [1e9, 250000, 22000, 7000], d: [60000, 60000, 22000, 0, 0, 40000] };      // [m] wg ważności: miasto..przysiółek; krajowa, krajowa, wojewódzka, -, -, linia kolejowa
+  async function startNazw() {
+    let d;
+    try { const r = await fetch(baza + 'podpisy/nazwy.json'); if (!r.ok) return; d = await r.json(); } catch (e) { return; }
+    const s = d.siatka;
+    if (s.x0 > granice.maxE || s.x0 + s.nx * s.krok < granice.minE || s.y0 > granice.maxN || s.y0 + s.ny * s.krok < granice.minN) return;
+    try { nazwy.H = new Int16Array(await (await fetch(baza + 'podpisy/wysokosci.bin')).arrayBuffer()); nazwy.s = s; } catch (e) { /* bez sprawdzania gór */ }
+    const w = (x, rodzaj) => ({ x: x[0], y: x[1], z: x[2], t: x[3], r: x[4], rodzaj }), l = { m: d.miejsca.map(x => w(x, 'm')), d: d.drogi.map(x => w(x, 'd')) };
+    // Schroniska górskie (#16, 2026-12-27) przed wsiami, bo w górach to one są punktem orientacyjnym; z bliska wszystkie.
+    let schr = []; try { const r = await fetch(baza + 'podpisy/schroniska.json'); if (r.ok) schr = (await r.json()).map(x => w(x, 's')); } catch (e) { /* mapka bez schronisk */ }
+    // Inne obiekty w górach (#21, 2026-12-27), obiekty_gor.py: r = rodzaj, numer w ZNAKI. Czeskie schroniska i dawne schroniska przed resztą.
+    // Osobna funkcja, bo po sprawdzeniu zaznaczeń (#22) podpisy dochodzą na otwartej mapie.
+    nazwy.odswiez = async () => {
+    let ob = []; try { const r = await fetch(baza + 'podpisy/obiekty.json', { cache: 'no-cache' }); if (r.ok) ob = (await r.json()).map(x => w(x, 'o')); } catch (e) { /* mapka bez obiektów */ }
+    try { const r = await fetch(baza + 'podpisy/opisy.json', { cache: 'no-cache' }); if (r.ok) { const o = await r.json(); for (const x of ob) x.opis = o[x.x + ',' + x.y]; } } catch (e) { /* mapka bez opisów */ }
+    nazwy.l = [...l.m.filter(x => x.r < 2), ...schr, ...[0, 2, 1, 6, 13, 22, 8, 11, 33, 23, 25, 20, 24, 21].flatMap(k => ob.filter(x => x.r === k)), ...l.d.filter(x => x.r < 2), ...l.m.filter(x => x.r === 2), ...l.d.filter(x => x.r === 2), ...[7, 10, 3, 4, 5, 9, 36, 12, 16, 31, 32, 34, 35, 14, 18, 17, 30, 19, 15, 27, 28, 37, 38].flatMap(k => ob.filter(x => x.r === k)), ...l.d.filter(x => x.r > 2), ...l.m.filter(x => x.r > 2), ...ob.filter(x => x.r === 26 || x.r === 29)]
+      .filter(x => x.x >= granice.minE && x.x <= granice.maxE && x.y >= granice.minN && x.y <= granice.maxN);
+    };
+    await nazwy.odswiez();
+    q('bNazwy').hidden = q('bObiekty').hidden = false;
+    let z = '1'; try { z = localStorage.getItem('teren3d_nazwy') || '1'; } catch (e) { /* bez zapamiętania */ }
+    pokazNazwy(z === '1');
+  }
+  async function pokazNazwy(w) {
+    nazwy.wl = w; Potree.drogi = +w; q('nazwy').hidden = !w; q('bNazwy').classList.toggle('wl', w);
+    try { localStorage.setItem('teren3d_nazwy', w ? '1' : '0'); } catch (e) { /* bez zapamiętania */ }
+    for (const o of nazwy.drogi) o.visible = w;
+    if (nazwy.drogi.length) return;
+    if (!w || nazwy.trwa) return;
+    nazwy.trwa = true;
+    for (const w of DROGI) await wczytajLinie(w, nazwy.drogi, () => nazwy.wl);
+    nazwy.trwa = false;
+  }
+  // Linie obejmują całe Sudety; przy małej mapce rysujemy tylko te na niej (#36). Duża mapa ma nieregularny brzeg i linie poza nim są potrzebne.
+  function mapaDlaLinii() {
+    const b = granice; return b.maxE - b.minE > 50000 ? '' : '\n#define TYLKO_MAPA vec4(' + [b.minE, b.minN, b.maxE, b.maxN].map(x => x.toFixed(1)).join() + ')';
+  }
+  // Drogi, tory i rzeki: chmura leżąca na terenie, rysowana na wierzchu lasu i domów.
+  async function wczytajLinie([folder, zasieg, px], lista, wl) {
+    try {
+      if (!(await fetch(baza + 'podpisy/' + folder + '/metadata.json')).ok) return;
+      const o = (await Potree.loadPointCloud(baza + 'podpisy/' + folder + '/metadata.json', folder)).pointcloud, m = o.material;
+      m.size = 1; m.pointSizeType = Potree.PointSizeType.FIXED; m.shape = Potree.PointShape.CIRCLE; m.activeAttributeName = 'rgba';
+      m.setDefine('drogi_na_wierzchu', '#define drogi_na_wierzchu\n#define ZASIEG_M ' + zasieg.toFixed(1) + '\n#define STALA_PX ' + (px * devicePixelRatio).toFixed(1) + (folder === 'podziemia' ? '\n#define PRZEZ_GRUNT' : '') + mapaDlaLinii());
+      // Czeskie i dawne szlaki nie są w barwie terenu, więc z bliska nie mogą gasnąć (#20, #23).
+      if (folder === 'szlaki' ? szlakiWTerenie : kodyWTerenie && !['szlaki_cz', 'dawne_szlaki', 'podziemia'].includes(folder)) kodyBarw(m, 'linie_gasna');
+      o.visible = wl(); viewer.scene.addPointCloud(o); lista.push(o); if (stoi && folder !== 'podziemia') wersjaZBliska(o, true, 'na_plasko');
+    } catch (e) { console.error('Linie ' + folder, e); }
+  }
+  q('bNazwy').onclick = () => pokazNazwy(!nazwy.wl);
+  // Stuknięcie w podpis, który ma opis (na razie sztolnie R-1, #37): okienko. Na palec 10 px zapasu wokół napisu. -> czy trafiono
+  function opisWPunkcie(x, y) {
+    const k = nazwy.wl && (nazwy.pola || []).find(k => k[4].opis && Math.abs(k[0] - x) < k[2] + 10 && Math.abs(k[1] - y) < k[3] + 10), o = q('opis'); o.hidden = !k; if (!k) return false;
+    o.querySelector('b').textContent = k[4].t; o.querySelector('p').textContent = k[4].opis; o.scrollTop = 0; return true;
+  }
+  q('opisX').onclick = () => { q('opis').hidden = true; };
+  function zaGora(n, p) {
+    if (!nazwy.H) return false;
+    const { x0, y0, krok, nx, ny } = nazwy.s, dx = n.x - p.x, dy = n.y - p.y, dl = Math.hypot(dx, dy), z1 = n.z + 40;
+    for (let s = 300; s < dl - 500; s += krok) {
+      const f = s / dl, i = Math.floor((p.x + dx * f - x0) / krok), j = Math.floor((p.y + dy * f - y0) / krok);
+      if (i >= 0 && j >= 0 && i < nx && j < ny && nazwy.H[j * nx + i] > p.z + (z1 - p.z) * f + 15) return true;
+    }
+    return false;
+  }
+  // Znak przy napisie (środek w 0,0, ok. 16 px) i kolor: schronisko, dawne schronisko, obserwatorium, stacja kolei linowej, schronienie, leśniczówka, zamek, ruiny zamku, znana formacja skalna, skałka przy szlaku (#24), inne miejsce, sprawdzone po zaznaczeniu (#22), znana dawna kopalnia lub podziemia, zwykła sztolnia lub szyb (#25, skrzyżowane młotki jak na mapach), wieża widokowa (#26).
+  const ZNAKI = [
+    ['#ffd24a', 'M-8 0 L0 -8 L8 0 H6 V7 H-6 V0 Z'],
+    ['#c9c2b4', 'M-8 0 L-1 -7 L1 -3 L3 -5 L8 0 H6 V7 H2 V3 H-2 V7 H-6 V0 Z'],
+    ['#9fd8ff', 'M-7 1 A7 7 0 0 1 7 1 Z M-7 3 H7 V7 H-7 Z'],
+    ['#ff9d6b', 'M-8 -8 L8 -5 V-3.5 L1 -4.8 V-2 H6 V7 H-6 V-2 H-1 V-5.2 L-8 -6.5 Z'],
+    ['#ffe9a8', 'M-9 1 L0 -7 L9 1 H6 V7 H4 V1 H-4 V7 H-6 V1 Z'],
+    ['#9be08a', 'M0 -8 L5 -1 H2.5 L7 5 H1.5 V8 H-1.5 V5 H-7 L-2.5 -1 H-5 Z'],
+    ['#e8d0ff', 'M-7 7 V-7 H-4 V-4 H-1.5 V-7 H1.5 V-4 H4 V-7 H7 V7 H2 V2 H-2 V7 Z'],
+    ['#b9a8c8', 'M-7 7 V-7 H-4 V-3 H-2 L0 1 L3 -1 L5 3 H7 V7 Z'],
+    ['#d6cfc4', 'M-8 7 L-6 -2 L-3 -7 L0 -3 L1 2 L3 -2 L6 0 L8 7 Z'],
+    ['#d6cfc4', 'M-6 7 L-4 0 L0 -4 L4 -1 L6 7 Z'],
+    ['#d8e0e6', 'M-7 7 V-3 L0 -7 L7 -3 V7 H2 V2 H-2 V7 Z'],
+    ...['#dcc3a0', '#dcc3a0'].map(k => [k, 'M-7.2 5.8 L3.3 -4.7 L4.7 -3.3 L-5.8 7.2 Z M1.3 -6.3 L3.5 -8.5 L8.5 -3.5 L6.3 -1.3 Z M5.8 7.2 L-4.7 -3.3 L-3.3 -4.7 L7.2 5.8 Z M-6.3 -1.3 L-8.5 -3.5 L-3.5 -8.5 L-1.3 -6.3 Z']),
+    ['#bcdcd2', 'M-6 8 L-2.8 -2 H-5 V-7 H5 V-2 H2.8 L6 8 H3.4 L0 1 L-3.4 8 Z'],
+    // Zabytki (#28, zabytki.py): przemysł, cmentarz, umocnienia, zapora, tunel, źródło; te same sześć jeszcze raz = obiekty znane, widoczne z daleka. Potem próg wodny, basen, składowisko, zbiornik (#29), wyrobisko (#30).
+    ...[0, 1].flatMap(() => [
+      ['#d9c0b4', 'M-8 7 V-1 L-3 -4 V-1 L2 -4 V-1 H3 V-8 H6 V-1 H8 V7 Z'],
+      ['#cfcfcf', 'M-1.3 -8 H1.3 V-5 H4.5 V-2.5 H1.3 V4 H6 V7 H-6 V4 H-1.3 V-2.5 H-4.5 V-5 H-1.3 Z'],
+      ['#cdbfdc', 'M-5 7 V-3 H-7 V-8 H-4 V-6 H-1.5 V-8 H1.5 V-6 H4 V-8 H7 V-3 H5 V7 H2 V2 H-2 V7 Z'],
+      ['#b5cfe4', 'M-8 -6 H-5 L-1 7 H-8 Z M0 -3 H8 V-1 H0 Z M1.5 1 H8 V3 H1.5 Z M3 5 H8 V7 H3 Z'],
+      ['#cfc8b8', 'M-8 7 V0 A8 8 0 0 1 8 0 V7 H4.5 V0 A4.5 4.5 0 0 0 -4.5 0 V7 Z'],
+      ['#b5d8ea', 'M0 -8 C3 -3 5 -1 5 2.5 A5 5 0 0 1 -5 2.5 C-5 -1 -3 -3 0 -8 Z'],
+    ]),
+    ['#b5cfe4', 'M-8 -5 H-1 V1 H8 V4 H-4 V-2 H-8 Z'],
+    ['#b5d8ea', 'M-8 -2 Q-4 -7 0 -2 T8 -2 V1 Q4 6 0 1 T-8 1 Z'],
+    ['#cbc2a8', 'M-8 6 L-2 -5 L1 0 L3 -2 L8 6 Z'],
+    ['#b9c9d2', 'M-7 -3 H7 V6 H-7 Z M-8 -7 H8 V-4.5 H-8 Z'],
+    ['#dcc3a0', 'M-8 -2 Q0 -11 8 -2 Q4 -5 1.2 -5.2 V8 H-1.2 V-5.2 Q-4 -5 -8 -2 Z'],        // wyrobisko, kamieniołom (#30): kilof
+    ['#dccbd6', 'M-8 7 V-2 H-5 V-4 L0 -8 L5 -4 V-2 H8 V7 H5.5 V1 H3.5 V7 H1.2 V1 H-1.2 V7 H-3.5 V1 H-5.5 V7 Z'],     // pałac (#33)
+    ...[0, 1].map(() => ['#e6d9a8', 'M0 -8 L2.3 -2.7 L8 -2.3 L3.6 1.4 L5 7 L0 4 L-5 7 L-3.6 1.4 L-8 -2.3 L-2.3 -2.7 Z']),        // atrakcja; ta sama gwiazda = sławna, z daleka
+    ['#c3d0e6', 'M-8 -6 H-6 V0 H-1 V-3.5 H5 Q8 -3.5 8 0 V6 H6 V3 H-6 V6 H-8 Z M-3.5 -4.3 A1.7 1.7 0 1 1 -3.5 -0.9 A1.7 1.7 0 1 1 -3.5 -4.3 Z'],      // nocleg (#34): łóżko
+    ['#e6c9b5', 'M-7 -8 H-5.7 V-3 H-4.7 V-8 H-3.3 V-3 H-2.3 V-8 H-1 V-2 Q-1 0 -3 0.6 V8 H-5 V0.6 Q-7 0 -7 -2 Z M2.5 8 V-7 Q6.5 -8 6.5 -2 V1.5 H4.5 V8 Z'],     // jedzenie: sztućce
+    ['#d6c3a5', 'M-8 3 L0 -1 L8 3 L0 7 Z M-8 -0.5 L-5 -2 L0 0.6 L5 -2 L8 -0.5 L0 3.5 Z M-8 -4 L0 -8 L8 -4 L0 0 Z'],     // geostanowisko (#35): warstwy skał
+    ...[0, 1].map(() => ['#a9d3f2', 'M-8 -3 H-1 V-6 H-4 V-8 H4 V-6 H1 V-3 H3 Q7.5 -3 7.5 2 H4 Q4 0.5 2 0.5 H-8 Z M5.7 3.2 C7.2 5.2 7.8 6 7.8 7 A2 2 0 0 1 3.7 7 C3.7 6 4.2 5.2 5.7 3.2 Z']),      // ujęcie wody (#40): kran; ten sam znak = zwykła studnia, tylko z bliska
+  ].map(([k, d]) => [k, new Path2D(d)]);
+  viewer.addEventListener('update', () => {
+    if (!nazwy.wl || !nazwy.l) return;
+    const c = q('nazwy'), D = devicePixelRatio, W = innerWidth, H = innerHeight, g = c.getContext('2d'), p = view().position, t = performance.now();
+    if (c.width !== Math.round(W * D) || c.height !== Math.round(H * D)) { c.width = Math.round(W * D); c.height = Math.round(H * D); }
+    g.setTransform(D, 0, 0, D, 0, 0); g.clearRect(0, 0, W, H); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+    const zajete = nazwy.pola = [];
+    for (const n of nazwy.l) {
+      if (zajete.length > 70) break;
+      const o = Math.hypot(n.x - p.x, n.y - p.y, n.z - p.z);
+      if (o > ZASIEG[n.rodzaj][n.r]) continue;
+      const e = rzut(n.x, n.y, n.z);
+      if (!e.przed || e.x < 0 || e.x > W || e.y < 0 || e.y > H + 30) continue;
+      const znak = n.rodzaj === 's' ? ZNAKI[0] : n.rodzaj === 'o' ? ZNAKI[n.r] : null, s = !!znak, m = s || n.rodzaj === 'm', px = s ? (n.r > 1 ? 12 : 13) : m ? [19, 16, 14, 12][n.r] : 12;
+      g.font = (m && !s && n.r > 1 || n.rodzaj === 'o' && (n.r === 8 || n.r === 9 || n.r > 10) ? '500 ' : 'bold ') + px + 'px sans-serif';
+      if (!n.sz) n.sz = g.measureText(n.t).width;
+      const w = n.sz / 2 + (s ? 16 : 6), h = px / 2 + 4, y = m ? e.y - 24 : e.y;
+      if (zajete.some(k => Math.abs(k[0] - e.x) < k[2] + w && Math.abs(k[1] - y) < k[3] + h)) continue;
+      if (n.sp == null || t - n.sp > 300 + (n.x % 200)) { n.za = zaGora(n, p); n.sp = t; }
+      if (n.za) continue;
+      zajete.push([e.x, y, w, h, n]);
+      if (m) {
+        g.strokeStyle = 'rgba(255,255,255,0.8)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(e.x, y + h); g.lineTo(e.x, e.y); g.stroke();
+        g.strokeStyle = 'rgba(0,0,0,0.85)'; g.lineWidth = 4; g.strokeText(n.t, e.x + (s ? 9 : 0), y); g.fillStyle = s ? znak[0] : '#fff'; g.fillText(n.t, e.x + (s ? 9 : 0), y);
+        if (s) { g.save(); g.translate(e.x - n.sz / 2 - 6, y); g.lineWidth = 3; g.stroke(znak[1]); g.fill(znak[1]); g.restore(); }
+      } else {
+        g.fillStyle = n.r < 2 ? '#c8147f' : n.r === 5 ? '#1c1c24' : '#f0a020'; g.fillRect(e.x - w + 1, y - h + 1, 2 * w - 2, 2 * h - 2);
+        g.strokeStyle = '#fff'; g.lineWidth = 1; g.strokeRect(e.x - w + 1, y - h + 1, 2 * w - 2, 2 * h - 2); g.fillStyle = n.r === 2 ? '#000' : '#fff'; g.fillText(n.t, e.x, y + 0.5);
+      }
+    }
+    nazwy.widac = zajete.length;
+  });
+  window.nazwyStan = () => ({ obiekty: nazwy.l && nazwy.l.filter(x => x.rodzaj === 'o').length,  wl: nazwy.wl, wszystkie: nazwy.l && nazwy.l.length, widac: nazwy.widac, drogi: nazwy.wl ? nazwy.drogi.reduce((s, o) => s + o.numVisiblePoints, 0) : 0 });
+
+  // ---------------------------------------------------------------- zaznaczanie miejsc do pytań (#22, 2026-12-27)
+  // zaznaczyć coś na mapie. Kliknięcie = punkt, przeciągnięcie = prostokąt.
+  // Serwer podglądu zapisuje NR.json i zrzut; gdy dopisze się tam "nazwa", pokaże się przy numerze.
+  const zazn = { l: [], start: null, teraz: null, zrzut: null };
+  const zaznChmury = () => [chmura, ...czesciObiektow.filter(c => c.chmura && c.chmura.visible).map(c => c.chmura)];
+  function zaznTrafienie(x, y) {
+    const I = Potree.Utils.getMousePointCloudIntersection({ x, y }, kamera(), viewer, zaznChmury()); if (!I) return null;
+    const P = I.location, k = I.point && I.point.classification, klasa = I.pointcloud === chmura ? null : Array.isArray(k) || ArrayBuffer.isView(k) ? k[0] : k, gr = zTerenu(P.x, P.y), r = v => v == null ? null : Math.round(v * 100) / 100;
+    return { E: r(P.x), N: r(P.y), z: r(P.z), grunt: r(gr), na: I.pointcloud === chmura ? 'grunt' : Object.keys(GRUPY).find(g => GRUPY[g].includes(klasa)) || 'obiekt', klasa };
+  }
+  function trybZaznaczania(w) { zazn.start = zazn.teraz = null; q('zaznLap').hidden = !w; q('bZaznacz').classList.toggle('wl', w); if (w) { ustawWskazywanie(false); komunikat('Kliknij miejsce albo przeciągnij prostokąt. Esc: rezygnacja', 0); } else q('komunikat').style.display = 'none'; }
+  async function zaznacz(a, b) {
+    const pr = Math.hypot(a[0] - b[0], a[1] - b[1]) > 8, x0 = Math.min(a[0], b[0]), x1 = Math.max(a[0], b[0]), y0 = Math.min(a[1], b[1]), y1 = Math.max(a[1], b[1]);
+    const srodek = zaznTrafienie((x0 + x1) / 2, (y0 + y1) / 2), sx = (x0 + x1) / 2, sy = (y0 + y1) / 2;
+    // Róg na niebie albo poza mapą dosuwamy do środka, aż trafi w dane.
+    const rog = ([x, y]) => { for (let k = 1; k > 0; k -= 0.1) { const r = zaznTrafienie(sx + (x - sx) * k, sy + (y - sy) * k); if (r) return r; } return null; };
+    const rogi = pr ? [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(rog).filter(Boolean) : [];
+    const P = srodek || rogi[0]; trybZaznaczania(false);
+    if (!P) { komunikat('Tu nie ma danych, wskaż inne miejsce', 4000); return; }
+    const v = view(), p = v.position, z = { czas: new Date().toLocaleString('sv'), chmura: par.get('chmura'), punkt: P, obszar: rogi, ekran: [x0, y0, x1, y1].map(Math.round), okno: [innerWidth, innerHeight],
+      kamera: { E: p.x, N: p.y, z: p.z, yaw: v.yaw, pitch: v.pitch }, wlaczone: Object.keys(obiekty).filter(g => obiekty[g]),
+      podpisy: (nazwy.l || []).filter(n => n.rodzaj !== 'd').map(n => [Math.round(Math.hypot(n.x - P.E, n.y - P.N)), n.t]).sort((a, b) => a[0] - b[0]).slice(0, 8) };
+    zazn.l.push(z); z.obraz = await new Promise(ok => { zazn.zrzut = ok; });
+    try {
+      const r = await fetch('/zaznaczenie', { method: 'POST', body: JSON.stringify(z) }); if (!r.ok) throw new Error('serwer ' + r.status);
+      z.nr = (await r.json()).nr; delete z.obraz; komunikat(typeof z.nr === 'string' ? 'Punkt trasy ' + z.nr + ' zapisany' : 'Zaznaczenie ' + z.nr + ' zapisane. Zapytaj o nie w rozmowie z Claude', 6000);
+    } catch (e) { zazn.l.splice(zazn.l.indexOf(z), 1); komunikat('Nie udało się zapisać zaznaczenia: ' + e.message, 6000); }
+  }
+  // Zrzut trzeba zrobić w tej samej klatce, w której Potree narysował obraz, bo potem przeglądarka czyści płótno 3D.
+  function zaznObraz() {
+    const c = document.createElement('canvas'), k = Math.min(1, 1920 / innerWidth); c.width = innerWidth * k; c.height = innerHeight * k; const g = c.getContext('2d');
+    for (const o of [viewer.renderer.domElement, q('nazwy'), q('zaznaczenia')]) if (!o.hidden && o.width) g.drawImage(o, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', 0.88);
+  }
+  viewer.addEventListener('update', () => {
+    const c = q('zaznaczenia'), D = devicePixelRatio, W = innerWidth, H = innerHeight; if (!zazn.l.length && !zazn.start && !c.brudne) return;
+    if (c.width !== Math.round(W * D) || c.height !== Math.round(H * D)) { c.width = Math.round(W * D); c.height = Math.round(H * D); }
+    const g = c.getContext('2d'); g.setTransform(D, 0, 0, D, 0, 0); g.clearRect(0, 0, W, H); c.brudne = !!(zazn.l.length || zazn.start); g.lineJoin = 'round'; g.textBaseline = 'middle'; g.textAlign = 'center';
+    const kreska = f => { for (const [k, w] of [['#000', 5], ['#ff4fd8', 2.5]]) { g.strokeStyle = k; g.lineWidth = w; g.beginPath(); f(); g.stroke(); } };
+    if (zazn.start && zazn.teraz) kreska(() => g.rect(zazn.start[0], zazn.start[1], zazn.teraz[0] - zazn.start[0], zazn.teraz[1] - zazn.start[1]));
+    const p = view().position, zajete = [];
+    for (const z of zazn.l) {
+      if (z.podpis) continue;       // sprawdzone: jest już w podpisy/obiekty.json jako zwykły podpis (zweryfikowane.py)
+      const R = z.obszar.map(p => rzut(p.E, p.N, p.z)); if (R.length > 2 && R.every(e => e.przed)) kreska(() => { R.forEach((e, i) => i ? g.lineTo(e.x, e.y) : g.moveTo(e.x, e.y)); g.closePath(); });
+      const e = rzut(z.punkt.E, z.punkt.N, z.punkt.z); if (!e.przed) continue;
+      if (z.nazwa) {      // Miejsce już opisane wygląda jak zwykły podpis mapy (2026-12-27); różowe zostają tylko te, które czekają na odpowiedź.
+        if (Math.hypot(z.punkt.E - p.x, z.punkt.N - p.y, z.punkt.z - p.z) > 5000) continue;
+        const t = z.nr + '. ' + z.nazwa; g.font = '500 12px sans-serif'; const w = g.measureText(t).width / 2 + 5, y = e.y - 20;
+        g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,0.7)'; g.beginPath(); g.arc(e.x, e.y, 3, 0, 7); g.stroke(); g.fillStyle = '#fff'; g.fill();
+        if (zajete.some(k => Math.abs(k[0] - e.x) < k[2] + w && Math.abs(k[1] - y) < 17)) continue;
+        zajete.push([e.x, y, w]); g.lineWidth = 4; g.strokeStyle = 'rgba(0,0,0,0.85)'; g.strokeText(t, e.x, y); g.fillText(t, e.x, y); continue;
+      }
+      if (R.length < 3) kreska(() => g.arc(e.x, e.y, 9, 0, 7));
+      const t = String(z.nr || '...'); g.font = 'bold 15px sans-serif'; const w = g.measureText(t).width / 2 + 7;
+      g.fillStyle = typeof z.nr === 'string' ? '#1565c0' : '#c0209c'; g.fillRect(e.x - w, e.y - 38, 2 * w, 22); g.fillStyle = '#fff'; g.fillText(t, e.x, e.y - 26.5);
+    }
+    if (zazn.zrzut) { const ok = zazn.zrzut; zazn.zrzut = null; requestAnimationFrame(() => ok(zaznObraz())); }
+  });
+  {
+    const w = q('zaznLap'), m = e => [e.clientX, e.clientY];
+    w.addEventListener('pointerdown', e => { if (e.button) return; e.preventDefault(); w.setPointerCapture(e.pointerId); zazn.start = zazn.teraz = m(e); });
+    w.addEventListener('pointermove', e => { if (zazn.start) zazn.teraz = m(e); });
+    w.addEventListener('pointerup', e => { const a = zazn.start; if (a) zaznacz(a, m(e)); });
+    w.addEventListener('pointercancel', () => trybZaznaczania(false));
+    w.addEventListener('wheel', e => { e.preventDefault(); viewer.renderer.domElement.dispatchEvent(new WheelEvent('wheel', e)); }, { passive: false });
+    window.addEventListener('keydown', e => { if (e.key === 'Escape' && !w.hidden) { e.stopImmediatePropagation(); trybZaznaczania(false); } }, true);
+    q('bZaznacz').onclick = () => { if (chmura) trybZaznaczania(w.hidden); };
+    // Tylko podgląd na komputerze ma dokąd zapisać; na telefonie i w wersji do udostępnienia przycisku nie ma.
+    const wczytaj = async () => { try { const r = await fetch('/zaznaczenia.json'); if (!r.ok) return; const l = (await r.json()).filter(z => z.chmura === par.get('chmura')); zazn.l = [...l, ...zazn.l.filter(z => !z.nr)]; const s = l.map(z => z.podpis || '').join('|'); if (zazn.podpisy != null && zazn.podpisy !== s && nazwy.odswiez) await nazwy.odswiez(); zazn.podpisy = s; } catch (e) { /* serwer chwilowo nie odpowiada */ } };
+    if (naPC) fetch('/lista.json').then(r => r.json()).then(d => { if (!d.zaznaczanie) return; q('bZaznacz').hidden = false; wczytaj(); setInterval(() => { if (!document.hidden && q('zaznLap').hidden) wczytaj(); }, 10000); }).catch(() => { /* bez zaznaczania */ });
+  }
+  window.zaznaczeniaStan = () => zazn.l;
+
+  // ---------------------------------------------------------------- widok z pierwszej osoby (#10, 2026-12-26)
+  // kliknąć punkt chmury i stanąć w nim 2 m nad gruntem, a obracanie i chodzenie ma być z pierwszej osoby (jak FPV).
+  // Telefon: gesty już takie są (palec = rozglądanie, kółko = marsz). Komputer: przeciąganie = rozglądanie, W/S/A/D lub strzałki = marsz
+  // (Shift = szybciej), kółko myszy = lornetka. Punktów za kamerą Potree nie rysuje; czekają w pamięci, żeby obrót był płynny.
+  function ustawWskazywanie(w) { wskazywanie = w; document.body.classList.toggle('wskaz', w); q('bStan').classList.toggle('wl', w || !!stoi); if (w) komunikat('Wskaż miejsce na mapie', 0); else q('komunikat').style.display = 'none'; }
+  // Mniejsze kawałki mają punkty gęściej niż co 1 piksel, a kula i tak ma co najmniej 2,2 - nic by nie dodały, a zjadały limit punktów.
+  const NAJMNIEJSZY = 100;
+  let widn = null;
+  function kawalekZaGora(n, M) {
+    if (!widn || !widn.oko) return false;
+    if (n.zaGoraNr !== widn.nr) { const b = n.boundingBox; n.zaGoraNr = widn.nr; n.zaGora = Widnokrag.zasloniety(widn, b.min.x + M[12], b.min.y + M[13], b.max.x + M[12], b.max.y + M[13]); }
+    return n.zaGora;
+  }
+  // Siatka wysokości rośnie w miarę dochodzenia rzadkich punktów terenu; widnokrąg liczymy od nowa po przejściu 20 m.
+  let tWidn = 0;
+  // Gdy na kadr nie starcza limitu punktów, odległe drzewa stoją rzadziej niż ich kule i prześwituje łyse zbocze. Odstęp punktów na ekranie
+  // to ok. 1/111 wielkości najmniejszego rysowanego kawałka, więc o tyle (najwyżej do 5 px) powiększamy najmniejszą kulę.
+  let najmnKula = 0;
+  viewer.addEventListener('update', () => {
+    if (!stoi || par.get('zaslony') === '0') return;
+    const c = Math.min(5, 1.4 * Math.min(Potree.progKadru || 0, 1e4) / 111) * devicePixelRatio; najmnKula += (c - najmnKula) * 0.08;
+    for (const k of czesciObiektow) if (k.chmura) k.chmura.material.uniforms.minSize.value = najmnKula;
+  });
+  viewer.addEventListener('update', () => {
+    if (!stoi || !chmura || performance.now() - tWidn < 700 || animacjaTrwa()) return;
+    tWidn = performance.now();
+    if (!widn) widn = Object.assign(Widnokrag.nowy(granice.minE, granice.minN, granice.maxE, granice.maxN), { nr: 0, byly: new Set() });
+    const M = chmura.matrixWorld.elements, kol = [chmura.pcoGeometry.root], t0 = performance.now();
+    while (kol.length && performance.now() - t0 < 12) {
+      const n = kol.pop(), a = n.loaded && n.geometry && n.geometry.attributes.position; if (!a) continue;
+      if (!widn.byly.has(n.name)) { widn.byly.add(n.name); const b = n.boundingBox.min; Widnokrag.dodaj(widn, a.array, b.x + M[12], b.y + M[13], b.z + M[14]); }
+      if ((n.level || 0) < 5) for (const c of n.getChildren()) kol.push(c);
+    }
+    const p = view().position, o = widn.oko;
+    if (o && o.wersja === widn.wersja && Math.hypot(p.x - o.x, p.y - o.y, p.z - o.z) < 20) return;
+    Widnokrag.patrz(widn, p.x, p.y, p.z); widn.nr++;
+  });
+  function stanWPunkcie(x, y) {
+    const I = Potree.Utils.getMousePointCloudIntersection({ x, y }, kamera(), viewer, [chmura, ...czesciObiektow.filter(c => c.chmura && c.chmura.visible).map(c => c.chmura)]);
+    if (!I) { komunikat('Tu nie ma terenu, wskaż inne miejsce', 0); return; }
+    ustawWskazywanie(false);
+    const v = view(), P = I.location, obiekt = I.pointcloud !== chmura, yaw = v.yaw, pitch = 3 * DEG, d = kierunek(yaw, pitch);
+    if (obiekt) { const w = zPokrycia(P.x, P.y, Infinity); if (w != null) P.z = Math.max(P.z, w); }      // wskazana ściana albo gałąź: stajemy na wierzchu
+    stoi = { zoom: 1, obiekt, wroc: { p: [v.position.x, v.position.y, v.position.z], yaw: v.yaw, pitch: v.pitch, r: v.radius }, kafle: siatka.wl };
+    pierwszaOsoba(true);
+    if (siatka.wl) pokazKafle(false);             // z poziomu gruntu siatka kafli zasłania widok
+    q('bStan').textContent = 'Wróć'; q('bStan').classList.add('wl');
+    lec([P.x + d[0] * 10, P.y + d[1] * 10, P.z + NAD_TERENEM + d[2] * 10], 10, yaw, pitch, 1500);
+    komunikat(naPC ? 'Przeciągnij: rozglądanie. W S A D lub strzałki: marsz, Shift: szybciej. Kółko: lornetka' : 'Palec: rozglądanie. Kółko: marsz', 7000);
+  }
+  // Kule gruntu Potree ogranicza do 50 px, więc pod nogami (punkty co 1-2 m) były dziury - z bliska pozwalamy na większe.
+  function pierwszaOsoba(w) { Potree.tylkoWKadrze = w;
+    const oszczednie = w && par.get('zaslony') !== '0';      // ?zaslony=0 - do porównań
+    Potree.zasloniety = oszczednie ? (n, c) => kawalekZaGora(n.geometryNode || n, c.matrixWorld.elements) : null;
+    for (const c of viewer.scene.pointclouds) c.waga = c === chmura && oszczednie ? 0.4 : 1;    // grunt kryje i rzadkimi punktami, las nie
+    viewer.setMinNodeSize(oszczednie ? NAJMNIEJSZY : 30);
+    // Komputer: 10 mln punktów, a gdy obraz jest płynny, w "Stań tutaj" do 20 mln.
+    if (naPC) { viewer.setPointBudget(10000000); Object.assign(budzet, { sufit: oszczednie ? 20000000 : 10000000, dno: 10000000, klatki: 0, t: performance.now() }); }
+    if (!w) for (const c of czesciObiektow) if (c.chmura) c.chmura.material.uniforms.minSize.value = 2;
+    for (const o of [chmura, ...nazwy.drogi, ...woda.rzeki]) wersjaZBliska(o, w, 'na_plasko');
+    for (const c of czesciObiektow) if (c.chmura) wersjaZBliska(c.chmura, w, 'z_bliska'); }
+  // "Boisko pełne gigantycznych piłek" (2026-12-26): z pierwszej osoby grunt i drogi to leżące talerze (na_plasko w potree.js).
+  function wersjaZBliska(o, w, d) { const m = o.material; m.uniforms.maxSize.value = !w ? 50 : d === 'na_plasko' ? 1000 : 36 * devicePixelRatio; if (w) m.setDefine(d, '#define ' + d); else { m.removeDefine(d); m.updateShaderSource(); } }
+  function koniecStania() {
+    const w = stoi.wroc, d = kierunek(w.yaw, w.pitch); if (stoi.kafle) pokazKafle(true);
+    pierwszaOsoba(false); stoi = null; klawisze.clear(); q('bStan').textContent = 'Stań tutaj'; q('bStan').classList.remove('wl');
+    lec(w.p.map((x, i) => x + d[i] * w.r), w.r, w.yaw, w.pitch);
+  }
+  q('bStan').onclick = () => { if (stoi) koniecStania(); else if (chmura) ustawWskazywanie(!wskazywanie); };
+  // Najpierw znamy tylko rzadkie punkty terenu; gdy dojdą gęstsze, kamera osiada na właściwej wysokości (nadTerenem tylko podnosi).
+  viewer.addEventListener('update_start', () => {
+    if (!stoi || ster.nad != null || animacjaTrwa() || g) return;
+    const p = view().position, wid = stoi.obiekt && czesciObiektow.some(c => c.chmura && c.chmura.visible);
+    const zt = wid ? zPokrycia(p.x, p.y, p.z - NAD_TERENEM + 3) : zTerenu(p.x, p.y); if (zt == null) return;      // obiekt jeszcze się doczytuje: zostań, nie spadaj
+    if (stoi.obiekt && !wid) stoi.obiekt = false;
+    const cel = zt + NAD_TERENEM; if (stoi.wys == null || Math.abs(p.z - stoi.wys) < 0.01) { p.z += (cel - p.z) * 0.15; if (Math.abs(cel - p.z) < 0.02) p.z = cel; }
+    stoi.wys = p.z;
+  });
+  let mysz = null;
+  const nieDalej = e => { e.preventDefault(); e.stopPropagation(); };
+  kont.addEventListener('mousedown', e => {
+    opisKlik = e.button === 0 && !wskazywanie ? [e.clientX, e.clientY] : null;
+    if (e.button === 0 && wskazywanie) mysz = { x0: e.clientX, y0: e.clientY, wskaz: true };
+    else if (stoi) { cancelAnimationFrame(animacja); mysz = { x: e.clientX, y: e.clientY }; nieDalej(e); if (document.activeElement) document.activeElement.blur(); }
+  }, true);
+  window.addEventListener('mousemove', e => {
+    if (!mysz || mysz.wskaz || !stoi) return;
+    const v = view(), rad = viewer.getFOV() * DEG / innerHeight;       // punkt pod kursorem zostaje pod kursorem, także przy zbliżeniu
+    v.yaw += (e.clientX - mysz.x) * rad; v.pitch = Math.min(Math.max(v.pitch + (e.clientY - mysz.y) * rad, PITCH_MIN), pitchMax());
+    mysz.x = e.clientX; mysz.y = e.clientY; e.stopPropagation();
+  }, true);
+  window.addEventListener('mouseup', e => { if (opisKlik && Math.hypot(e.clientX - opisKlik[0], e.clientY - opisKlik[1]) < 6) opisWPunkcie(e.clientX, e.clientY); opisKlik = null; });
+  window.addEventListener('mouseup', e => { const m = mysz; mysz = null; if (m && m.wskaz && wskazywanie && Math.hypot(e.clientX - m.x0, e.clientY - m.y0) < 6) stanWPunkcie(e.clientX, e.clientY); }, true);
+  for (const n of ['mousewheel', 'wheel']) kont.addEventListener(n, e => { if (!stoi) return; nieDalej(e); if (n === 'wheel') stoi.zoom = Math.min(Math.max(stoi.zoom * Math.exp(-Math.sign(e.deltaY) * 0.15), Math.min(1, stoi.zoom)), 20); }, { capture: true, passive: false });
+  kont.addEventListener('dblclick', e => { if (stoi) nieDalej(e); }, true);
+  const KLAWISZE = { KeyW: 'w', ArrowUp: 'w', KeyS: 's', ArrowDown: 's', KeyA: 'a', ArrowLeft: 'a', KeyD: 'd', ArrowRight: 'd', ShiftLeft: 'shift', ShiftRight: 'shift' };
+  window.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { if (wskazywanie) ustawWskazywanie(false); else if (stoi) koniecStania(); return; }
+    if (!stoi || !KLAWISZE[e.code] || e.ctrlKey || e.altKey || /^(date|text)$/.test(e.target.type || '')) return;
+    nieDalej(e); cancelAnimationFrame(animacja); klawisze.add(KLAWISZE[e.code]);
+  }, true);
+  window.addEventListener('keyup', e => { if (KLAWISZE[e.code]) klawisze.delete(KLAWISZE[e.code]); }, true);
+  window.addEventListener('blur', () => { klawisze.clear(); mysz = null; });
+
+  // ---------------------------------------------------------------- niebo (#10, 2026-12-26)
+  // uproszczona mapa nieba z wyborem daty i godziny. Liczy niebo/niebo.js, bez internetu.
+  function czasNieba() {
+    const d = niebo.t, dwa = x => String(x).padStart(2, '0');
+    q('nData').value = d.getFullYear() + '-' + dwa(d.getMonth() + 1) + '-' + dwa(d.getDate());
+    q('nCzas').textContent = dwa(d.getHours()) + ':' + dwa(d.getMinutes());
+    q('nTeraz').classList.toggle('wl', niebo.teraz); niebo.s = null;
+  }
+  // Datę i godzinę wybiera ten sam panel dla nieba i dla nasłonecznienia (#12).
+  function panelCzasu() {
+    q('panelNieba').hidden = !(niebo.wl || niebo.sl); q('nJasne').hidden = !niebo.wl; document.body.classList.toggle('czas', niebo.wl || niebo.sl); if (!(niebo.wl || niebo.sl)) film(false);
+    if (niebo.teraz) niebo.t = new Date(); czasNieba();
+  }
+  function pokazNiebo(w) {
+    niebo.wl = w; q('niebo').hidden = !w; panelCzasu(); q('bNiebo').classList.toggle('wl', w);
+    if (w) { niebo.tlo = viewer.getBackground(); viewer.setBackground('niebo'); if (!stoi) komunikat('Naciśnij "Stań tutaj" i wskaż miejsce, z którego patrzysz w niebo', 6000); }
+    else { viewer.setBackground(niebo.tlo); const v = view(); if (!stoi && v.pitch > PITCH_MAX) v.pitch = PITCH_MAX; }
+  }
+  q('bNiebo').onclick = () => pokazNiebo(!niebo.wl);
+  q('nJasne').onclick = () => { niebo.jasne = !niebo.jasne; niebo.klucz = ''; q('nJasne').classList.toggle('wl', niebo.jasne); try { localStorage.setItem('teren3d_jasne', niebo.jasne ? '1' : ''); } catch (e) { /* bez zapamiętania */ } };
+  try { if (localStorage.getItem('teren3d_jasne')) q('nJasne').onclick(); } catch (e) { /* bez zapamiętania */ }
+  q('nTeraz').onclick = () => { film(false); tasma.stop(); niebo.teraz = true; niebo.t = new Date(); czasNieba(); };
+  q('nData').onchange = () => { const m = /^(\d+)-(\d+)-(\d+)$/.exec(q('nData').value); if (!m) { czasNieba(); return; } niebo.teraz = false; niebo.t = new Date(+m[1], m[2] - 1, +m[3], niebo.t.getHours(), niebo.t.getMinutes()); czasNieba(); };
+window.nieboUstaw = (data, minuty) => { const [r, m, d] = data.split('-').map(Number); film(false); niebo.teraz = false; niebo.t = new Date(r, m - 1, d, 0, minuty); czasNieba(); };
+  // Taśma czasu i film (#14): tempo w minutach czasu mapy na sekundę.
+  const TEMPO = [1, 240], tloTasmy = [[-18, 12, 18, 38], [-8, 34, 44, 84], [0, 190, 110, 70], [8, 120, 160, 205], [60, 150, 195, 235]], wysSl = new Map();
+  let tempo = 30;
+  function wysSlonca(ms) {
+    if (wysSl.has(ms)) return wysSl.get(ms); if (wysSl.size > 400) wysSl.clear();
+    const [lon, lat] = proj4('EPSG:2180', 'EPSG:4326', [(granice.minE + granice.maxE) / 2, (granice.minN + granice.maxN) / 2]), w = Niebo.stan(new Date(ms), lat, lon, 0).wysSlonca; wysSl.set(ms, w); return w;
+  }
+  function barwaTasmy(h) {
+    let i = 1; while (i < tloTasmy.length - 1 && h > tloTasmy[i][0]) i++;
+    const a = tloTasmy[i - 1], b = tloTasmy[i], k = Math.min(Math.max((h - a[0]) / (b[0] - a[0]), 0), 1); return 'rgb(' + [1, 2, 3].map(n => Math.round(a[n] + (b[n] - a[n]) * k)).join() + ')';
+  }
+  const tasma = Tasma.tasma(q('nTasma'), { czas: () => +niebo.t, slonce: wysSlonca, barwa: barwaTasmy, zlapana: () => { film(false); if (!naPC) pokazPrzyciski(true); },
+    przesun: ms => { niebo.teraz = false; niebo.t = new Date(+niebo.t + ms); czasNieba(); odp.ruch = performance.now(); } });
+  function film(w) { tasma.film = w ? tempo * 60000 : 0; if (w) tasma.predkosc = tasma.zapas = 0; q('nFilm').textContent = w ? 'Stop' : 'Film'; q('nFilm').classList.toggle('wl', w); odp.ruch = performance.now(); }
+  // Płynne tempo (2026-12-27): suwak w górę = szybciej, od 1 minuty do 4 godzin na sekundę, logarytmicznie. Film idzie dalej i łagodnie zmienia prędkość.
+  function ustawTempo(m) {
+    tempo = Math.min(Math.max(m || 30, TEMPO[0]), TEMPO[1]); if (tasma.film) { tasma.film = tempo * 60000; odp.ruch = performance.now(); }
+    q('nTempo').textContent = tempo < 60 ? tempo.toFixed(tempo < 9.95 ? 1 : 0).replace('.', ',') + ' min/s' : (tempo / 60).toFixed(1).replace('.', ',') + ' h/s';
+    q('nSuwakTempa').value = Math.round(1000 * Math.log(tempo / TEMPO[0]) / Math.log(TEMPO[1] / TEMPO[0]));
+    try { localStorage.setItem('teren3d_tempo_min', tempo); } catch (e) { /* bez zapamiętania */ }
+  }
+  { let m = 30; try { m = +localStorage.getItem('teren3d_tempo_min'); } catch (e) { /* bez zapamiętania */ } ustawTempo(m); }
+  q('nSuwakTempa').oninput = () => { ustawTempo(TEMPO[0] * Math.pow(TEMPO[1] / TEMPO[0], q('nSuwakTempa').value / 1000)); if (!naPC) pokazPrzyciski(true); };
+  q('nSuwakTempa').addEventListener('wheel', e => { e.preventDefault(); ustawTempo(tempo * Math.exp((e.wheelDeltaY ? e.wheelDeltaY / 120 : -Math.sign(e.deltaY)) * 0.1)); }, { passive: false });
+  q('nFilm').onclick = () => film(!tasma.film);
+  setInterval(() => { if ((niebo.wl || niebo.sl) && niebo.teraz) { niebo.t = new Date(); czasNieba(); } }, 20000);
+  viewer.addEventListener('update', () => {
+    if (!(niebo.wl || niebo.sl) || !granice) return;
+    if (tasma.klatka(performance.now())) odp.ruch = performance.now();
+    tasma.rysuj();
+    const p = view().position, v = view();
+    if (!niebo.s || Math.hypot(p.x - niebo.x, p.y - niebo.y) > 500) {
+      const [lon, lat] = proj4('EPSG:2180', 'EPSG:4326', [p.x, p.y]);
+      niebo.s = Niebo.stan(niebo.t, lat, lon, (lon - 19) * Math.sin(lat * DEG)); niebo.x = p.x; niebo.y = p.y; niebo.klucz = '';
+      const h = niebo.s.wysSlonca; q('nOpis').textContent = h > 0 ? 'Dzień, gwiazd nie widać' : h > -6 ? 'Zmierzch lub świt, widać tylko najjaśniejsze' : h > -18 ? 'Półmrok, słabszych gwiazd nie widać' : 'Noc';
+      Potree.slonce = niebo.s.slonce;
+      if (niebo.sl) q('nOpis').textContent = Naslonecznienie.opis(Niebo.azymut(niebo.s.slonce), h);
+    }
+    if (niebo.sl && !dokladneNachylenie) { niebo.brak = Naslonecznienie.licz(chmura, 8); if (niebo.brak) odp.ruch = performance.now(); }
+    if (!niebo.wl) return;
+    const D = devicePixelRatio, W = innerWidth, H = innerHeight, cam = kamera(), nizej = Math.round(80 * Math.min(Math.max((p.z - granice.minZ - 100) / 900, 0), 1)) / 10, klucz = [v.yaw, v.pitch, cam.fov, W, H, D, nizej].map(x => x.toFixed(5)).join();
+    if (klucz === niebo.klucz) return;        // nic się nie ruszyło
+    niebo.klucz = klucz;
+    const c = q('niebo'), x = c.getContext('2d');
+    if (c.width !== Math.round(W * D) || c.height !== Math.round(H * D)) { c.width = Math.round(W * D); c.height = Math.round(H * D); }
+    x.setTransform(D, 0, 0, D, 0, 0);
+    const f = H / 2 / Math.tan(cam.fov * DEG / 2), sy = Math.sin(v.yaw), cy = Math.cos(v.yaw), sp = Math.sin(v.pitch), cp = Math.cos(v.pitch);
+    const rzutN = d => { const r = d[0] * cy + d[1] * sy, b = -d[0] * sy + d[1] * cy, g = b * cp + d[2] * sp; return g < 0.02 ? null : [W / 2 + f * r / g, H / 2 - f * (d[2] * cp - b * sp) / g]; };
+    niebo.wynik = Niebo.rysuj(x, niebo.s, rzutN, { W, H, f, pitch: v.pitch, jasne: niebo.jasne, nizej }); niebo.rzut = rzutN;
+  });
+  window.nieboStan = () => ({ wl: niebo.wl, stoi: !!stoi, t: niebo.t, teraz: niebo.teraz, ...niebo.wynik });
+
   const svg = q('nakladka'), NS = 'http://www.w3.org/2000/svg';
   const el = (t, a) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); svg.appendChild(e); return e; };
   const slup = el('line', { stroke: '#ff2a1f', 'stroke-width': 4, 'stroke-linecap': 'round', opacity: 0.9 });

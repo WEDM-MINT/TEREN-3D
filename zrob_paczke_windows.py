@@ -3,7 +3,7 @@
 
     python3 zrob_paczke_windows.py PYTHON_EMBED.zip FOLDER_SNIEZKA CEL.zip
 
-Powód: na zwykłym Windowsie nie ma Pythona (sprawdzone na laptopie użytkownika), a ma wystarczyć rozpakowanie i dwuklik.
+Powód: na zwykłym Windowsie nie ma Pythona (sprawdzone na laptopie), a ma wystarczyć rozpakowanie i dwuklik.
 PYTHON_EMBED.zip: https://www.python.org/ftp/python/3.13.11/python-3.13.11-embed-amd64.zip
 """
 import subprocess
@@ -12,7 +12,7 @@ import zipfile
 from pathlib import Path
 
 PROGRAM = Path(__file__).resolve().parent
-PLIKI = ["Teren3D.bat", "Pobierz_Sudety.bat", "Pobierz_Sudety_1m.bat", "teren3d_pc.py", "mapki.py", "przygotuj_dane.py", "wymagania_dane.txt",
+PLIKI = ["Teren3D.bat", "Pobierz_Sudety.bat", "Pobierz_Sudety_1m.bat", "Pobierz_Opisy.bat", "teren3d_pc.py", "mapki.py", "przygotuj_dane.py", "wymagania_dane.txt",
          "README.md", "LICENSE", "docs/WLASNE_DANE.md", "docs/obrazy", "android/app/src/main/assets"]
 
 

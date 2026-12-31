@@ -14,6 +14,8 @@ public final class KartaSd {
     private KartaSd() {}
 
     public static final String FOLDER = "TEREN3D";
+    /** Rosliny i budynki nakladane na mapki terenu (#9) - wlacza je widok.html, na liscie mapek tylko by mylily. */
+    public static final String POKRYCIE = "pokrycie", PODPISY = "podpisy";      // podpisy = drogi i nazwy
 
     public static final class Chmura {
         public final String nazwa;   // np. "sudety_nmt" albo "sudety_nmt/potree" (bez poczatkowego /)
@@ -37,7 +39,7 @@ public final class KartaSd {
         if (a == null) return wynik;
         Arrays.sort(a);
         for (File f : a) {
-            if (!f.isDirectory()) continue;
+            if (!f.isDirectory() || f.getName().equals(POKRYCIE) || f.getName().equals(PODPISY)) continue;
             if (new File(f, "metadata.json").isFile()) { wynik.add(new Chmura(f.getName(), f)); continue; }
             File[] b = f.listFiles();
             if (b == null) continue;

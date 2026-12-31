@@ -2,6 +2,7 @@
 """Gotowe mapki (Śnieżka, Sudety co 2 m i co 1 m - #7) z wydania na GitHubie (zgłoszenie #1, 2026-12-16).
 
     python mapki.py pobierz sniezka            pobiera do folderu TEREN3D; przerwane pobieranie można wznowić tym samym poleceniem
+    python mapki.py pobierz opisy              drogi, nazwy, szlaki, obiekty i woda na mapki Sudetów (#48)
     python mapki.py spakuj FOLDER NAZWA CEL    (dla autora) dzieli mapkę na pliki do wydania
 
 GitHub przyjmuje w wydaniu pliki poniżej 2 GiB, dlatego octree.bin jest dzielony na części.
@@ -12,6 +13,7 @@ import json
 import shutil
 import sys
 import urllib.request
+import zipfile
 from pathlib import Path
 
 ADRES = "https://github.com/WEDM-MINT/TEREN-3D/releases/download/mapki-1/"
@@ -110,6 +112,25 @@ def pobierz(nazwa, korzen, adres=ADRES):
     print(f"Gotowe: {cel}")
 
 
+def pobierz_opisy(korzen, adres=ADRES):
+    """opisy.zip -> TEREN3D/podpisy i TEREN3D/woda; program pokazuje je na każdej mapce. Nowsza paczka zastępuje pliki starej."""
+    with urllib.request.urlopen(adres + "opisy.spis.json", timeout=60) as r:
+        c = json.load(r)[0]
+    p = korzen / ".pobieranie_opisy.zip"
+    pobierz_czesc(adres + "opisy.zip", p, c["bajty"])
+    if p.stat().st_size != c["bajty"]:
+        sys.exit("Pobieranie przerwane. Uruchom to samo polecenie jeszcze raz, a ruszy od tego miejsca.")
+    if suma(p) != c["sha256"]:
+        p.unlink()
+        sys.exit("Uszkodzony plik opisy.zip. Uruchom to samo polecenie jeszcze raz.")
+    with zipfile.ZipFile(p) as z:
+        if any(n.split("/")[0] not in ("podpisy", "woda") or ".." in n.split("/") or "\\" in n or ":" in n for n in z.namelist()):
+            sys.exit("Błędna paczka z opisami.")
+        z.extractall(korzen)
+    p.unlink()
+    print(f"Gotowe: opisy w {korzen}")
+
+
 def main():
     # Przenośny Python z paczki dla Windows nie szuka modułów obok skryptu (#5).
     sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -117,7 +138,7 @@ def main():
     a = argparse.ArgumentParser(description="Gotowe mapki dla Teren 3D")
     s = a.add_subparsers(dest="co", required=True)
     p = s.add_parser("pobierz")
-    p.add_argument("nazwa", choices=["sniezka", "sudety", "sudety_1m"])
+    p.add_argument("nazwa", choices=["sniezka", "sudety", "sudety_1m", "opisy"])
     p.add_argument("--cel", help="folder TEREN3D (domyślnie ten sam, który otwiera program)")
     p = s.add_parser("spakuj")
     for n in ("folder", "nazwa", "cel"):
@@ -130,7 +151,7 @@ def main():
         korzen = folder_danych(o.cel)
         korzen.mkdir(parents=True, exist_ok=True)
         try:
-            pobierz(o.nazwa, korzen)
+            pobierz_opisy(korzen) if o.nazwa == "opisy" else pobierz(o.nazwa, korzen)
         except OSError as e:
             sys.exit(f"\nNie udało się pobrać ({e}). Uruchom to samo polecenie jeszcze raz, a ruszy od tego miejsca.")
 

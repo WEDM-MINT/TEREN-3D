@@ -61,6 +61,8 @@ public class ZakresHttpTest {
         Files.createDirectories(t3.resolve("pusty"));
         Files.createDirectories(t3.resolve("zagniezdzony/potree"));
         Files.write(t3.resolve("zagniezdzony/potree/metadata.json"), "{}".getBytes());
+        Files.createDirectories(t3.resolve("pokrycie/M-33-44-C"));   // obiekty (#9) nie sa osobna mapka na liscie
+        Files.write(t3.resolve("pokrycie/M-33-44-C/metadata.json"), "{}".getBytes());
         File k = KartaSd.korzen(nosnik.toFile());
         ok(k != null, "korzen TEREN3D (wielkosc liter bez znaczenia)");
         List<KartaSd.Chmura> l = KartaSd.chmury(k);

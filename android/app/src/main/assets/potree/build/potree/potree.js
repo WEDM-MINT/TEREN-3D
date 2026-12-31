@@ -57502,7 +57502,7 @@ precision highp int;
 #define PI 3.141592653589793
 
 attribute vec3 position;
-attribute vec3 color;
+attribute vec4 color;		// a = numer szlaku (TEREN_3D #15)
 attribute float intensity;
 attribute float classification;
 attribute float returnNumber;
@@ -57512,6 +57512,7 @@ attribute vec4 indices;
 attribute float spacing;
 attribute float gpsTime;
 attribute vec3 normal;
+attribute float strefa;
 attribute float aExtra;
 
 uniform mat4 modelMatrix;
@@ -57590,6 +57591,10 @@ uniform vec3 uRGB_gbc;
 uniform vec3 uExtra_gbc;
 
 uniform float uTransition;
+uniform vec3 uSlonce;
+uniform vec2 uWoda;
+uniform float uDrogi;
+uniform float uSzlaki;
 uniform float wRGB;
 uniform float wIntensity;
 uniform float wElevation;
@@ -57721,7 +57726,7 @@ float getLOD(){
 		index3d = floor(index3d + 0.5);
 		int index = int(round(4.0 * index3d.x + 2.0 * index3d.y + index3d.z));
 		
-		vec4 value = texture2D(visibleNodes, vec2(float(iOffset) / 2048.0, 0.0));
+		vec4 value = texture2D(visibleNodes, vec2(float(iOffset) / 8192.0, 0.0));
 		int mask = int(round(value.r * 255.0));
 
 		if(isBitSet(mask, index)){
@@ -57761,7 +57766,7 @@ float getSpacing(){
 		index3d = floor(index3d + 0.5);
 		int index = int(round(4.0 * index3d.x + 2.0 * index3d.y + index3d.z));
 		
-		vec4 value = texture2D(visibleNodes, vec2(float(iOffset) / 2048.0, 0.0));
+		vec4 value = texture2D(visibleNodes, vec2(float(iOffset) / 8192.0, 0.0));
 		int mask = int(round(value.r * 255.0));
 		float spacingFactor = value.a;
 
@@ -57819,7 +57824,7 @@ float getLOD(){
 		
 	for(float i = 0.0; i <= 1000.0; i++){
 		
-		vec4 value = texture2D(visibleNodes, vec2(iOffset / 2048.0, 0.0));
+		vec4 value = texture2D(visibleNodes, vec2(iOffset / 8192.0, 0.0));
 		
 		int children = int(value.r * 255.0);
 		float next = value.g * 255.0;
@@ -57891,7 +57896,7 @@ float getContrastFactor(float contrast){
 }
 
 vec3 getRGB(){
-	vec3 rgb = color;
+	vec3 rgb = color.rgb;
 	
 	rgb = pow(rgb, vec3(uRGB_gbc.x));
 	rgb = rgb + uRGB_gbc.y;
@@ -58096,6 +58101,30 @@ vec3 getExtra(){
 	return color;
 }
 
+// TEREN_3D #12 (2026-12-27): mapka z nachylenie_do_mapki.py ma w g i b nachylenie policzone z pełnego terenu co 1 m, a nie odcień.
+vec4 getSurowaBarwa(){ return color; }		// w getColor() nazwę color zasłania zmienna
+vec3 nachyleniePunktu(){
+	#if defined(nachylenie_w_barwie)
+		if (color.g < 0.002) return vec3(0.0);
+		vec2 v = (color.gb * 255.0 - 128.0) / 127.0;
+		v *= abs(v);
+		return vec3(v, sqrt(max(1.0 - dot(v, v), 0.0001)));
+	#else
+		return normal;
+	#endif
+}
+float jasnoscPunktu(){
+	#if defined(nachylenie_w_barwie)
+		// ten sam wzór co cieniowanie() w przygotuj_dane.py: światło z północnego zachodu, 40 st., przewyższenie 1,5
+		vec3 n = nachyleniePunktu();
+		if (n.z < 0.001) return 0.643;
+		n = normalize(vec3(n.xy * 1.5, n.z));
+		return clamp(0.65 * max(dot(n, vec3(-0.541675, 0.541675, 0.642788)), 0.0) + 0.224976 * n.z, 0.05, 1.0);
+	#else
+		return dot(getRGB(), vec3(0.299, 0.587, 0.114));
+	#endif
+}
+
 vec3 getColor(){
 	vec3 color;
 	
@@ -58107,8 +58136,29 @@ vec3 getColor(){
 		vec3 cHeight = getElevation();
 		// TEREN_3D 2026-12-16 (zgłoszenie #3): szarości (uTransition 0) albo barwa wysokości z cieniem z jasności punktu (1).
 		// Płaski teren ma jasność 0.64, stąd 0.25 + 1.17 * 0.64 = 1, czyli na równinie czysta barwa z palety.
-		float jasnosc = dot(getRGB(), vec3(0.299, 0.587, 0.114));
+		float jasnosc = jasnoscPunktu();
 		color = uTransition < 0.5 ? vec3(jasnosc) : clamp(cHeight * (0.25 + 1.17 * jasnosc), 0.0, 1.0);
+		if (uTransition > 1.5) {		// TEREN_3D #12: stok do Słońca żółty i pomarańczowy, równina szara, od Słońca niebieski
+			vec3 szary = vec3(0.62, 0.62, 0.60);
+			color = szary;
+			// Zmierzch (prośba 2026-12-27: bez przełączania 0/1): poświata przychodzi od strony Słońca tuż nad horyzontem, więc barwy
+			// zostają po zachodzie i bledną płynnie: pełne od 3 st. nad horyzontem, zgaszone 8 st. pod nim. W nocy sama rzeźba w szarościach.
+			vec3 sl = normalize(vec3(uSlonce.xy, max(uSlonce.z, 0.026)));
+			if (dot(nachyleniePunktu(), nachyleniePunktu()) > 0.1) {
+				float pada = dot(normalize(nachyleniePunktu()), sl), plasko = sl.z;
+				if (pada > plasko) {
+					float w = clamp((pada - plasko) / max(1.0 - plasko, 0.25), 0.0, 1.0);
+					color = w < 0.4 ? mix(szary, vec3(1.0, 0.86, 0.25), w / 0.4) : mix(vec3(1.0, 0.86, 0.25), vec3(1.0, 0.45, 0.05), (w - 0.4) / 0.6);
+				} else if (pada > 0.0) {
+					color = mix(szary, vec3(0.42, 0.62, 0.90), clamp((plasko - pada) / max(plasko, 0.15), 0.0, 1.0));
+				} else {
+					// od tej samej barwy, na której kończy się odcinek wyżej - przy niskim Słońcu nie dochodzi on do pełnego błękitu
+					vec3 od = mix(szary, vec3(0.42, 0.62, 0.90), clamp(plasko / 0.15, 0.0, 1.0));
+					color = mix(od, vec3(0.06, 0.12, 0.42), sqrt(clamp(-pada / 0.7, 0.0, 1.0)));
+				}
+			}
+			color = mix(jasnosc * vec3(0.68, 0.74, 0.86), color, smoothstep(-0.1396, 0.0524, asin(clamp(uSlonce.z, -1.0, 1.0))));
+		}
 	#elif defined color_type_depth
 		float linearDepth = gl_Position.w;
 		float expDepth = (gl_Position.z / gl_Position.w) * 0.5 + 0.5;
@@ -58159,6 +58209,41 @@ vec3 getColor(){
 		color = vec3(0.);
 	}
 
+	// TEREN_3D #11: woda i tereny zalewowe barwią teren; rzeźbę zostawia jasność punktu pod spodem
+	#if defined(kody_w_barwie)
+		float kodPunktu = floor(getSurowaBarwa().r * 255.0 + 0.5);		// kody_terenu.py: strefa + 4 * jezioro + 8 * linia + 128 * kreska
+		float strefaP = mod(kodPunktu, 8.0);
+	#else
+		float strefaP = strefa;
+	#endif
+	if (strefaP > 0.5) {
+		float zalew = mod(strefaP, 4.0);
+		if (strefaP > 3.5 && uWoda.x > 0.5) color = vec3(0.13, 0.42, 0.88);
+		else if (zalew > 0.5 && uWoda.y > 0.5) color = mix(color, zalew > 2.5 ? vec3(0.42, 0.05, 0.62) : zalew > 1.5 ? vec3(0.72, 0.25, 0.85) : vec3(0.93, 0.68, 0.98), 0.72);
+	}
+	#if defined(kody_w_barwie)
+		// #13 (2026-12-27): z bliska drogi, tory i rzeki barwią sam teren. Z daleka punkty terenu są za rzadkie (droga rwałaby się w kropki),
+		// więc barwa gaśnie, a widać linie z podpisy/. Miarą jest wielkość metra na ekranie, więc zoom działa jak podejście bliżej.
+		float metr = 0.5 * uScreenHeight * projectionMatrix[1][1] / max(-(modelViewMatrix * vec4(position, 1.0)).z, 0.1) / GESTOSC;
+		float linia = floor(mod(kodPunktu, 128.0) / 8.0);
+		if (linia > 0.5 && (linia > 8.5 && linia < 10.5 ? uWoda.x : uDrogi) > 0.5) {
+			float jasna = kodPunktu > 127.5 ? 1.0 : 0.0;
+			vec3 b = linia > 10.5 ? mix(vec3(0.176, 0.176, 0.216), vec3(0.941, 0.588, 0.431), jasna) : linia > 9.5 ? vec3(0.275, 0.627, 1.0) : linia > 8.5 ? vec3(0.157, 0.510, 1.0)
+				: linia > 7.5 ? mix(vec3(0.588, 0.333, 0.137), vec3(0.882, 0.725, 0.510), jasna) : linia > 6.5 ? vec3(0.922, 0.941, 0.961)
+				: linia > 5.5 ? mix(vec3(0.078, 0.078, 0.110), vec3(1.0), jasna) : linia > 4.5 ? vec3(0.804, 0.843, 0.882)
+				: linia > 3.5 ? vec3(0.98) : linia > 2.5 ? vec3(1.0, 0.549, 0.0) : vec3(0.922, 0.118, 0.627);
+			color = mix(color, b, smoothstep(0.35, 0.8, metr));
+		}
+		#if defined(szlaki_w_barwie)
+			// #15: szlak pieszy na drodze, jak znak w terenie: kolor z białymi brzegami (numery i barwy: szlaki.py)
+			float szlak = floor(getSurowaBarwa().a * 255.0 + 0.5);
+			if (szlak > 0.5 && uSzlaki > 0.5) {
+				vec3 s = szlak > 5.5 ? vec3(1.0) : szlak > 4.5 ? vec3(0.06) : szlak > 3.5 ? vec3(1.0, 0.843, 0.0) : szlak > 2.5 ? vec3(0.0, 0.51, 0.196) : szlak > 1.5 ? vec3(0.098, 0.196, 0.784) : vec3(0.882, 0.078, 0.118);
+				color = mix(color, s, smoothstep(0.35, 0.8, metr));
+			}
+		#endif
+	#endif
+
 	return color;
 }
 
@@ -58193,6 +58278,31 @@ float getPointSize(){
 			float worldSpaceSize = 1.0 * size * r / getPointSizeAttenuation();
 			pointSize = worldSpaceSize * projFactor;
 		}
+	#endif
+
+	#if defined(drogi_na_wierzchu)
+		pointSize = -vViewPosition.z > ZASIEG_M ? 0.0 : max(3.0 * projFactor, STALA_PX);
+		#if defined(linie_gasna)
+			pointSize *= 1.0 - smoothstep(1.2, 2.0, projFactor / GESTOSC);		// #13: z bliska drogę pokazuje barwa terenu, linia płynnie znika
+			if (pointSize < 0.3) pointSize = 0.0;
+		#endif
+		#if defined(TYLKO_MAPA)
+			vec2 naMapie = (modelMatrix * vec4(position, 1.0)).xy;		// #36: mala mapka (Sniezka) bez drog i szlakow w pustce obok
+			if (any(lessThan(naMapie, TYLKO_MAPA.xy)) || any(greaterThan(naMapie, TYLKO_MAPA.zw))) return 0.0;
+		#endif
+		if (pointSize == 0.0) return 0.0;		// za zasiegiem: nie rysuj (drogi lokalne tylko z bliska)
+	#endif
+	#if defined(stala_wielkosc)
+		// Teren 3D (#9, 2026-12-22): rosliny i budynki maja kule stalej wielkosci. Przy wielkosci zaleznej od poziomu drzewa
+		// (adaptive) kule najpierw byly wielkie, a po doczytaniu szczegolow kurczyly sie - wygladalo to na podwojne wczytywanie.
+		// Las ma punkty co 2 m, reszta co 0,5 m. Z daleka nie mniej niz STALA_PX pikseli, zeby las nie robil sie przezroczysty.
+		float kula = classification == 5.0 ? 1.8 : 0.9;
+		#if defined(z_bliska)
+			// #10 (2026-12-26): przy patrzeniu z 2 m trawa i krzaki byly jak pilki; z bliska drobniejsze, od 60 m jak zwykle
+			float drobna = classification == 3.0 ? 0.25 : classification == 4.0 ? 0.5 : classification == 5.0 ? 0.9 : 0.7;
+			kula = mix(drobna, kula, smoothstep(15.0, 60.0, -vViewPosition.z));
+		#endif
+		pointSize = max(kula * projFactor, STALA_PX);
 	#endif
 
 	pointSize = max(minSize, pointSize);
@@ -58358,6 +58468,10 @@ void doClipping(){
 // ##     ## ##     ## #### ##    ## 
 //
 
+#if defined(na_plasko)
+varying vec3 vTalerzN;
+varying float vTalerzR;
+#endif
 void main() {
 	vec4 mvPosition = modelViewMatrix * vec4(position, 1.0 );
 	vViewPosition = mvPosition.xyz;
@@ -58370,6 +58484,27 @@ void main() {
 	// POINT SIZE
 	float pointSize = getPointSize();
 	//float pointSize = 2.0;
+	#if defined(na_plasko)
+		// Teren 3D (#10, 2026-12-26): widok z 2 m nad gruntem. Kolka zwrocone do kamery wystawaly nad ziemie gorna polowa ("gigantyczne pilki"),
+		// wiec blisko kamery sa talerzami lezacymi na ziemi. Przechyl w strone patrzacego zamyka dziury na zboczach, a srodek schodzi
+		// o tyle, zeby dalszy brzeg talerza byl na wysokosci punktu. Dalej niz 200 m zwykle kolka.
+		if (pointSize > 0.0) {
+			vec3 gora = normalize((modelViewMatrix * vec4(0.0, 0.0, 1.0, 0.0)).xyz);
+			vec3 doMnie = -mvPosition.xyz + gora * dot(mvPosition.xyz, gora);
+			float odl = length(doMnie), kat = mix(0.21, 1.5708, smoothstep(15.0, 200.0, odl));
+			doMnie = odl > 0.01 ? doMnie / odl : vec3(0.0, 0.0, 1.0);
+			vTalerzR = 0.5 * vRadius * mix(1.35, 1.0, smoothstep(15.0, 60.0, odl));
+			vTalerzN = gora * cos(kat) + doMnie * sin(kat);
+			mvPosition.xyz -= gora * vTalerzR * sin(kat);
+			vViewPosition = mvPosition.xyz;
+			gl_Position = projectionMatrix * mvPosition;
+			// blizszy brzeg talerza jest wiekszy niz srodek, wiec kwadrat, w ktorym go rysujemy, ma zapas
+			float zapas = mix(mix(2.6, 1.7, smoothstep(4.0, 15.0, odl)), 1.0, smoothstep(15.0, 200.0, odl));
+			float duzy = min(pointSize * zapas, maxSize);
+			vRadius *= duzy / pointSize;
+			pointSize = duzy;
+		}
+	#endif
 	gl_PointSize = pointSize;
 	vPointSize = pointSize;
 
@@ -58388,6 +58523,19 @@ void main() {
 	// 	gl_Position = vec4(10.0, 10.0, 10.0, 1.0);
 	// }
 
+
+	#if defined(drogi_na_wierzchu)
+		// Teren 3D (#9): drogi o 120 m blizej kamery (to samo miejsce na ekranie), zeby las i domy ich nie zakrywaly. Gory nadal zakrywaja.
+		if (pointSize == 0.0) { gl_Position = vec4(100.0, 100.0, 100.0, 0.0); return; }
+		// Zmieniamy sama glebokosc i nie blizej niz przednia granica rysowania - inaczej drogi tuz przed kamera znikaly (2026-12-23).
+		#if defined(PRZEZ_GRUNT)
+			// Chodniki kopalń (#39) leżą pod ziemią: zawsze na wierzchu, inaczej grunt by je zakrył.
+			gl_Position.z = -0.9998 * gl_Position.w;
+		#else
+		vec4 blizej = projectionMatrix * vec4(mvPosition.xyz * max(0.5, 1.0 - 120.0 / max(-mvPosition.z, 1.0)), 1.0);
+		gl_Position.z = max(blizej.z / max(blizej.w, 0.001), -0.9999) * gl_Position.w;
+		#endif
+	#endif
 
 	#if defined hq_depth_pass
 		float originalDepth = gl_Position.w;
@@ -58517,6 +58665,10 @@ varying vec3 	vPosition;
 
 float specularStrength = 1.0;
 
+#if defined(na_plasko)
+varying vec3 vTalerzN;
+varying float vTalerzR;
+#endif
 void main() {
 
 	// gl_FragColor = vec4(vColor, 1.0);
@@ -58530,10 +58682,17 @@ void main() {
 	#endif
 	
 	#if defined(circle_point_shape) 
+		#if defined(na_plasko)
+			vec3 promien = vViewPosition + vec3(u, -v, 0.0) * 0.5 * vRadius;		// #10: gdzie wzrok trafia w plaszczyzne talerza
+			float wzdluz = dot(promien, vTalerzN);
+			float t = dot(vViewPosition, vTalerzN) / (abs(wzdluz) < 1e-5 ? 1e-5 : wzdluz);
+			if (t <= 0.0 || length(promien * t - vViewPosition) > vTalerzR) discard;
+		#else
 		float cc = u*u + v*v;
 		if(cc > 1.0){
 			discard;
 		}
+		#endif
 	#endif
 		
 	#if defined color_type_indices
@@ -58663,7 +58822,7 @@ float getLOD(){
 		index3d = floor(index3d + 0.5);
 		float index = 4.0 * index3d.x + 2.0 * index3d.y + index3d.z;
 		
-		vec4 value = texture2D(visibleNodes, vec2(iOffset / 2048.0, 0.0));
+		vec4 value = texture2D(visibleNodes, vec2(iOffset / 8192.0, 0.0));
 		float mask = value.r * 255.0;
 		if(isBitSet(mask, index)){
 			// there are more visible child nodes at this position
@@ -59043,7 +59202,7 @@ void main() {
 		constructor (parameters = {}) {
 			super();
 
-			this.visibleNodesTexture = Utils.generateDataTexture(2048, 1, new Color(0xffffff));
+			this.visibleNodesTexture = Utils.generateDataTexture(8192, 1, new Color(0xffffff));   // Teren 3D (#9): 2048 kawalkow chmury naraz to za malo przy 10 mln punktow
 			this.visibleNodesTexture.minFilter = NearestFilter;
 			this.visibleNodesTexture.magFilter = NearestFilter;
 
@@ -61464,6 +61623,7 @@ void main() {
 		let priorityQueue = s.priorityQueue;
 
 		let loadedToGPUThisFrame = 0;
+		Potree.progKadru = 0;	// Teren 3D (#10): wielkosc [px] najmniejszego kawalka, na ktory starczylo limitu punktow (0 = starczylo na wszystko)
 		
 		let domWidth = renderer.domElement.clientWidth;
 		let domHeight = renderer.domElement.clientHeight;
@@ -61517,13 +61677,14 @@ void main() {
 			let camObjPos = camObjPositions[element.pointcloud];
 
 			let insideFrustum = frustum.intersectsBox(box);
+			if (insideFrustum && Potree.zasloniety && Potree.zasloniety(node, pointcloud)) insideFrustum = false;	// Teren 3D (#10): za gora
 			let maxLevel = pointcloud.maxLevel || Infinity;
 			let level = node.getLevel();
 			let visible = insideFrustum;
 			visible = visible && !(numVisiblePoints + node.getNumPoints() > Potree.pointBudget);
 			visible = visible && !(numVisiblePointsInPointclouds.get(pointcloud) + node.getNumPoints() > pointcloud.pointBudget);
 			visible = visible && level < maxLevel;
-			visible = visible || node.getLevel() <= 2;
+			visible = visible || (node.getLevel() <= 2 && (insideFrustum || !Potree.tylkoWKadrze));	// 2026-12-26 (#10): z pierwszej osoby nic zza kamery
 
 			let clipBoxes = pointcloud.material.clipBoxes;
 			if(true && clipBoxes.length > 0){
@@ -61624,6 +61785,7 @@ void main() {
 			}
 
 			if (numVisiblePoints + node.getNumPoints() > Potree.pointBudget) {
+				Potree.progKadru = element.weight;
 				break;
 			}
 
@@ -61641,7 +61803,7 @@ void main() {
 			pointcloud.numVisiblePoints += node.getNumPoints();
 
 			if (node.isGeometryNode() && (!parent || parent.isTreeNode())) {
-				if (node.isLoaded() && loadedToGPUThisFrame < 2) {
+				if (node.isLoaded() && loadedToGPUThisFrame < (Potree.naKlatke || 2))   /* Teren 3D (#9): 2 kawalki na klatke to 3 s na pelny widok, nawet gdy wszystko jest juz w pamieci */ {
 					node = pointcloud.toTreeNode(node, parent);
 					loadedToGPUThisFrame++;
 				} else {
@@ -61718,7 +61880,7 @@ void main() {
 						continue;
 					}
 				
-					weight = screenPixelRadius;
+					weight = screenPixelRadius * (pointcloud.waga || 1);	// Teren 3D (#10): las przed gruntem
 
 					if(distance - radius < 0){
 						weight = Number.MAX_VALUE;
@@ -62485,6 +62647,7 @@ void main() {
 		"spacing": {name: "spacing", location: 9},
 		"gps-time":  {name: "gpsTime", location: 10},
 		"aExtra":  {name: "aExtra", location: 11},
+		"strefa":  {name: "strefa", location: 12},
 	};
 
 	class Shader {
@@ -62886,6 +63049,7 @@ void main() {
 
 			this.glTypeMapping = new Map();
 			this.glTypeMapping.set(Float32Array, this.gl.FLOAT);
+			this.glTypeMapping.set(Int8Array, this.gl.BYTE);		// TEREN_3D #12: nachylenia
 			this.glTypeMapping.set(Uint8Array, this.gl.UNSIGNED_BYTE);
 			this.glTypeMapping.set(Uint16Array, this.gl.UNSIGNED_SHORT);
 
@@ -62898,7 +63062,7 @@ void main() {
 			let webglBuffer = this.buffers.get(geometry);
 			if (webglBuffer != null) {
 				for (let attributeName in geometry.attributes) {
-					gl.deleteBuffer(webglBuffer.vbos.get(attributeName).handle);
+					const vboStary = webglBuffer.vbos.get(attributeName); if (vboStary) gl.deleteBuffer(vboStary.handle);		// nachylenie mogło jeszcze nie trafić na kartę
 				}
 				this.buffers.delete(geometry);
 			}
@@ -63271,7 +63435,8 @@ void main() {
 					for(let attributeName in geometry.attributes){
 						let attribute = geometry.attributes[attributeName];
 
-						if(attribute.version > webglBuffer.vbos.get(attributeName).version){
+						const vboStary = webglBuffer.vbos.get(attributeName);		// TEREN_3D #12: nachylenie dochodzi później niż położenie
+						if(!vboStary || attribute.version > vboStary.version){
 							this.updateBuffer(geometry);
 						}
 					}
@@ -63407,7 +63572,8 @@ void main() {
 
 					const vnt = material.visibleNodesTexture;
 					const data = vnt.image.data;
-					data.set(visibilityTextureData.data);
+					// Teren 3D (#9, 2026-12-22): nadmiar obcinamy - inaczej wyjatek "offset is out of bounds" zatrzymywal cala mape.
+					data.set(visibilityTextureData.data.subarray(0, data.length));
 					vnt.needsUpdate = true;
 
 				}
@@ -63656,6 +63822,10 @@ void main() {
 				]);
 
 				shader.setUniform1f("uTransition", material.transition);
+				shader.setUniform3f("uSlonce", Potree.slonce || [0, 0, 1]);
+				shader.setUniform2f("uWoda", Potree.woda || [0, 0]);
+				shader.setUniform1f("uDrogi", Potree.drogi || 0);
+				shader.setUniform1f("uSzlaki", Potree.szlaki || 0);
 				shader.setUniform1f("wRGB", material.weightRGB);
 				shader.setUniform1f("wIntensity", material.weightIntensity);
 				shader.setUniform1f("wElevation", material.weightElevation);
@@ -89600,7 +89770,7 @@ ENDSEC
 			const camera = scene.getActiveCamera();
 			const visiblePointClouds = this.scene.pointclouds.filter(pc => pc.visible);
 			
-			Potree.pointLoadLimit = Potree.pointBudget * 2;
+			Potree.pointLoadLimit = Math.max(Potree.pointBudget * 2, Potree.zapasPunktow || 0);   // Teren 3D (#9): zapas w RAM osobno od liczby rysowanych
 
 			const lTarget = camera.position.clone().add(camera.getWorldDirection(new Vector3()).multiplyScalar(1000));
 			this.scene.directionalLight.position.copy(camera.position);
@@ -90211,6 +90381,8 @@ ENDSEC
 		}
 
 		loop(timestamp){
+
+			if (this.pomin && this.pomin()) return;		// Teren 3D (#10): nic sie nie zmienia = nie rysuj od nowa
 
 			if(this.stats){
 				this.stats.begin();

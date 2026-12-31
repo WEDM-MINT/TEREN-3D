@@ -1,5 +1,5 @@
 """Pakowanie i pobieranie mapki przez lokalny serwer (bez internetu), ze wznowieniem. python3 testy/test_mapki.py"""
-import os, sys, tempfile, threading
+import hashlib, json, os, sys, tempfile, threading, zipfile
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import mapki, teren3d_pc
@@ -33,5 +33,17 @@ with tempfile.TemporaryDirectory() as d:
     except SystemExit as e:
         assert "Uszkodzony" in str(e)
     assert not (cel / "proba").exists()
+    # paczka z opisami (#48): rozpakowana obok mapek, obcy plik w środku nie przechodzi
+    for nazwa, dobra in (("podpisy/nazwy.json", True), ("../obcy.txt", False)):
+        with zipfile.ZipFile(wyd / "opisy.zip", "w") as z:
+            z.writestr(nazwa, "{}")
+        b = (wyd / "opisy.zip").read_bytes()
+        (wyd / "opisy.spis.json").write_text(json.dumps([{"bajty": len(b), "sha256": hashlib.sha256(b).hexdigest()}]))
+        try:
+            mapki.pobierz_opisy(cel, adres)
+            assert dobra and (cel / nazwa).read_text() == "{}"
+        except SystemExit as e:
+            assert not dobra and "Błędna" in str(e)
+    assert not (d / "obcy.txt").exists()
     s.shutdown()
 print("test_mapki: OK")
